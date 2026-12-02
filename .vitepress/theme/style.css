@@ -114,6 +114,71 @@
   cursor: zoom-in;
 }
 
+/* 大屏放宽整体布局和正文上限，左右导航继续使用主题原有布局。 */
+@media (min-width: 1440px) {
+  :root {
+    --vp-layout-max-width: min(100vw, 120rem);
+  }
+
+  /* 加上布局祖先，提高优先级以覆盖主题附带 data-v-* 的 scoped 规则。 */
+  .Layout .VPContent .VPDoc.has-aside .content-container {
+    max-width: 68rem;
+  }
+
+  .Layout .VPContent .VPDoc:not(.has-sidebar) .container {
+    max-width: 92rem;
+  }
+
+  .Layout .VPContent .VPDoc:not(.has-sidebar) .content {
+    max-width: 76rem;
+  }
+}
+
+/* 加大正文列表缩进，让列表及嵌套层级与普通段落明显区分。 */
+.vp-doc ul,
+.vp-doc ol {
+  padding-left: 2.75em;
+}
+
+@media (max-width: 639px) {
+  .vp-doc ul,
+  .vp-doc ol {
+    padding-left: 2em;
+  }
+}
+
+/* 页内目录长标题换行展示，避免撑开下拉面板后被裁切。 */
+@media (max-width: 1279px) {
+  .Layout .VPLocalNavOutlineDropdown .outline {
+    min-width: 0;
+  }
+
+  .Layout .VPLocalNavOutlineDropdown .outline-link {
+    padding-top: 0.375rem;
+    padding-bottom: 0.375rem;
+    line-height: 1.6;
+    white-space: normal;
+    overflow-wrap: anywhere;
+    overflow: visible;
+    text-overflow: clip;
+  }
+}
+
+/* 手机表格保留内容宽度，超出部分在表格内部横向滚动。 */
+@media (max-width: 767px) {
+  .vp-doc table {
+    display: block;
+    max-width: 100%;
+    overflow-x: auto;
+    scrollbar-width: thin;
+  }
+
+  .vp-doc th,
+  .vp-doc td {
+    white-space: nowrap;
+  }
+}
+
 /**
  * Component: Sidebar
  * --------------------------------------------------------------------------
