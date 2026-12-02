@@ -114,22 +114,29 @@
   cursor: zoom-in;
 }
 
-/* 大屏放宽整体布局和正文上限，左右导航继续使用主题原有布局。 */
+/*
+ * 大屏同时放宽页面布局和正文上限：只修改其中一个，正文仍会被另一层限宽。
+ * 1440px 以下继续使用主题响应式布局，避免影响手机和平板阅读。
+ */
 @media (min-width: 1440px) {
   :root {
+    /* 页面最大 1920px；视口不足时取视口宽度，避免主题居中计算产生负边距。 */
     --vp-layout-max-width: min(100vw, 120rem);
   }
 
   /* 加上布局祖先，提高优先级以覆盖主题附带 data-v-* 的 scoped 规则。 */
   .Layout .VPContent .VPDoc.has-aside .content-container {
+    /* 有右侧目录的正文最大 1088px（默认根字号为 16px）。 */
     max-width: 68rem;
   }
 
   .Layout .VPContent .VPDoc:not(.has-sidebar) .container {
+    /* 无左侧栏时，也需要解除主题对整个文档容器的限制。 */
     max-width: 92rem;
   }
 
   .Layout .VPContent .VPDoc:not(.has-sidebar) .content {
+    /* 容器包含正文及可能存在的右侧目录，因此正文上限小于容器上限。 */
     max-width: 76rem;
   }
 }
@@ -143,22 +150,34 @@
 @media (max-width: 639px) {
   .vp-doc ul,
   .vp-doc ol {
+    /* 手机适当减少每层缩进，为多级列表保留足够的文字宽度。 */
     padding-left: 2em;
   }
 }
 
-/* 页内目录长标题换行展示，避免撑开下拉面板后被裁切。 */
+/*
+ * 1280px 以下主题使用下拉页内目录，标题保留单行完整内容。
+ * 外层提供双向滚动，内层按最长标题展开；仅开启 overflow 而不展开内层，
+ * 标题仍会被原有省略规则截断。布局祖先用于覆盖主题 scoped 样式的优先级。
+ */
 @media (max-width: 1279px) {
+  .Layout .VPLocalNavOutlineDropdown .items {
+    /* 继续沿用主题的最大高度，目录过长时可纵向滚动。 */
+    overflow: auto;
+  }
+
   .Layout .VPLocalNavOutlineDropdown .outline {
-    min-width: 0;
+    /* 长标题撑开滚动内容；短目录至少填满下拉面板。 */
+    width: max-content;
+    min-width: 100%;
   }
 
   .Layout .VPLocalNavOutlineDropdown .outline-link {
+    /* 增加点击区高度，并取消主题的单行裁切，让外层负责横向滚动。 */
     padding-top: 0.375rem;
     padding-bottom: 0.375rem;
     line-height: 1.6;
-    white-space: normal;
-    overflow-wrap: anywhere;
+    white-space: nowrap;
     overflow: visible;
     text-overflow: clip;
   }
@@ -167,6 +186,7 @@
 /* 手机表格保留内容宽度，超出部分在表格内部横向滚动。 */
 @media (max-width: 767px) {
   .vp-doc table {
+    /* table 作为受正文宽度约束的滚动块，内部列宽仍按单元格内容计算。 */
     display: block;
     max-width: 100%;
     overflow-x: auto;
@@ -175,6 +195,7 @@
 
   .vp-doc th,
   .vp-doc td {
+    /* 禁止为适应窄屏而把单元格内容挤成多行，超宽内容通过横向滚动阅读。 */
     white-space: nowrap;
   }
 }

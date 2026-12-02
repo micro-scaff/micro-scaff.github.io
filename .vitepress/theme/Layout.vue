@@ -4,6 +4,7 @@ import type { DefaultTheme as DefaultThemeTypes } from "vitepress";
 import DefaultTheme from "vitepress/theme";
 import { useData } from "vitepress";
 import ImageViewer from "./ImageViewer.vue";
+import OutlineTooltip from "./OutlineTooltip.vue";
 
 const { Layout } = DefaultTheme;
 const { frontmatter, theme } = useData<DefaultThemeTypes.Config & { buildTime: string }>();
@@ -18,6 +19,10 @@ const { frontmatter, theme } = useData<DefaultThemeTypes.Config & { buildTime: s
     </template>
   </Layout>
   <ImageViewer />
+  <!-- 提示框依赖浏览器 DOM 测量与 body Teleport，只在客户端挂载。 -->
+  <ClientOnly>
+    <OutlineTooltip />
+  </ClientOnly>
 </template>
 
 <style scoped>
