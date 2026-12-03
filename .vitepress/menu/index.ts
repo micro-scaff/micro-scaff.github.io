@@ -1,4 +1,4 @@
-export { default as menuMicroTools } from "./menu-micro-tools";
-export { default as menuLearn } from "./menu-learn";
-export { default as menuProject } from "./menu-project";
-export { default as menuExternalLink } from "./menu-external-link";
+export { default as menuMicroTools } from "./menu-micro-tools.ts";
+export { default as menuLearn } from "./menu-learn.ts";
+export { default as menuProject } from "./menu-project.ts";
+export { default as menuExternalLink } from "./menu-external-link.ts";

@@ -2,11 +2,19 @@
 import { computed, nextTick, onBeforeUnmount, ref, watch } from "vue";
 import { useRoute, withBase } from "vitepress";
 import AttachmentTree from "./AttachmentTree.vue";
-import { defaultFile, flattenFiles, type AttachmentFile, type AttachmentNode } from "./attachment-tree";
+import {
+  defaultFile,
+  flattenFiles,
+  type AttachmentFile,
+  type AttachmentNode
+} from "./attachment-tree";
 
 // 路径、源码和高亮 HTML 在构建时编码，浏览器只负责交互与媒体预览。
 const props = defineProps<{
-  path: string; source: string; markup: string; url: string;
+  path: string;
+  source: string;
+  markup: string;
+  url: string;
   kind: "text" | "image" | "pdf" | "audio" | "video" | "file" | "directory";
   tree?: string;
   size: string;
@@ -103,7 +111,9 @@ async function copy() {
   if (!visible.value || path.value !== copiedPath) return;
   copyLabel.value = result;
   clearTimeout(copyTimer);
-  copyTimer = setTimeout(() => { copyLabel.value = "复制代码"; }, 2500);
+  copyTimer = setTimeout(() => {
+    copyLabel.value = "复制代码";
+  }, 2500);
 }
 
 // 切换路由或销毁组件时也恢复正文状态，避免残留滚动锁。
@@ -165,8 +175,8 @@ onBeforeUnmount(close);
           <!-- PDF 在独立 iframe 内交给浏览器阅读器处理；始终提供下载作为兼容入口。 -->
           <iframe v-else-if="kind === 'pdf'" :key="retryKey" class="source-preview__pdf" :src="url" :title="path" @error="failed = true" />
           <div v-else-if="kind === 'audio' || kind === 'video'" class="source-preview__media">
-            <audio v-if="kind === 'audio'" :key="retryKey" :src="url" controls preload="metadata" @error="failed = true" />
-            <video v-else :key="retryKey" :src="url" controls playsinline preload="metadata" @error="failed = true" />
+            <audio v-if="kind === 'audio'" :key="`audio-${retryKey}`" :src="url" controls preload="metadata" @error="failed = true" />
+            <video v-else :key="`video-${retryKey}`" :src="url" controls playsinline preload="metadata" @error="failed = true" />
           </div>
           <div v-else-if="kind === 'directory'" class="source-preview__message">
             <p>此目录中暂无可预览的文件。</p>
@@ -194,7 +204,9 @@ onBeforeUnmount(close);
   text-underline-offset: 2px;
   cursor: pointer;
 }
-.source-preview-link:hover { color: var(--vp-c-brand-2); }
+.source-preview-link:hover {
+  color: var(--vp-c-brand-2);
+}
 .source-preview {
   position: fixed;
   inset: 0;
@@ -211,8 +223,13 @@ onBeforeUnmount(close);
   color: var(--vp-c-text-1);
   background: var(--vp-c-bg);
 }
-.source-preview[open] { display: flex; flex-direction: column; }
-.source-preview::backdrop { background: var(--vp-c-bg); }
+.source-preview[open] {
+  display: flex;
+  flex-direction: column;
+}
+.source-preview::backdrop {
+  background: var(--vp-c-bg);
+}
 .source-preview__toolbar {
   display: flex;
   flex-shrink: 0;
@@ -244,15 +261,41 @@ onBeforeUnmount(close);
   font-size: 13px;
 }
 /* 桌面双栏独立滚动；min-width: 0 防止代码长行撑开整个弹层。 */
-.source-preview__toolbar .source-preview__directory-toggle { display: none; }
-.source-preview__body { display: flex; flex: 1; min-height: 0; }
-.source-preview__sidebar {
-  flex: 0 0 260px; min-width: 0; overflow: auto; padding: 16px 12px;
-  border-right: 1px solid var(--vp-c-divider); background: var(--vp-c-bg-soft);
+.source-preview__toolbar .source-preview__directory-toggle {
+  display: none;
 }
-.source-preview__directory { margin: 0 0 12px; font-size: 13px; font-weight: 600; overflow-wrap: anywhere; }
-.source-preview__content { display: flex; flex: 1; flex-direction: column; min-width: 0; min-height: 0; }
-.source-preview__code { flex: 1; min-height: 0; overflow: auto; overscroll-behavior: contain; }
+.source-preview__body {
+  display: flex;
+  flex: 1;
+  min-height: 0;
+}
+.source-preview__sidebar {
+  flex: 0 0 260px;
+  min-width: 0;
+  overflow: auto;
+  padding: 16px 12px;
+  border-right: 1px solid var(--vp-c-divider);
+  background: var(--vp-c-bg-soft);
+}
+.source-preview__directory {
+  margin: 0 0 12px;
+  font-size: 13px;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+.source-preview__content {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+}
+.source-preview__code {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  overscroll-behavior: contain;
+}
 .source-preview__code :deep(pre) {
   min-width: 100%;
   min-height: 100%;
@@ -269,35 +312,103 @@ onBeforeUnmount(close);
   color: var(--shiki-dark) !important;
   background-color: var(--shiki-dark-bg) !important;
 }
-.source-preview__pdf { flex: 1; width: 100%; min-height: 0; border: 0; background: white; }
-.source-preview__message, .source-preview__media {
-  flex: 1; min-height: 0; overflow: auto; display: flex; flex-direction: column;
-  align-items: center; justify-content: center; gap: 16px; padding: 24px; text-align: center;
+.source-preview__pdf {
+  flex: 1;
+  width: 100%;
+  min-height: 0;
+  border: 0;
+  background: white;
 }
-.source-preview__media video { max-width: 100%; max-height: 100%; }
-.source-preview__media audio { width: min(100%, 600px); }
+.source-preview__message, .source-preview__media {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 16px;
+  padding: 24px;
+  text-align: center;
+}
+.source-preview__media video {
+  max-width: 100%;
+  max-height: 100%;
+}
+.source-preview__media audio {
+  width: min(100%, 600px);
+}
 .source-preview__message button, .source-preview__image-tools button {
-  padding: 6px 12px; border: 1px solid var(--vp-c-divider); border-radius: 6px;
-  background: var(--vp-c-bg-soft); color: var(--vp-c-text-1); cursor: pointer;
+  padding: 6px 12px;
+  border: 1px solid var(--vp-c-divider);
+  border-radius: 6px;
+  background: var(--vp-c-bg-soft);
+  color: var(--vp-c-text-1);
+  cursor: pointer;
 }
 .source-preview__image-tools {
-  display: flex; flex-wrap: wrap; justify-content: center; align-items: center;
-  gap: 8px; padding: 12px; border-bottom: 1px solid var(--vp-c-divider);
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  align-items: center;
+  gap: 8px;
+  padding: 12px;
+  border-bottom: 1px solid var(--vp-c-divider);
 }
-.source-preview__image-stage { flex: 1; min-height: 0; overflow: auto; padding: 24px; }
-.source-preview__image-stage img { display: block; max-width: none; height: auto; margin: auto; }
+.source-preview__image-stage {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  padding: 24px;
+}
+.source-preview__image-stage img {
+  display: block;
+  max-width: none;
+  height: auto;
+  margin: auto;
+}
 @media (max-width: 640px) {
   /* 手机分两行工具栏，路径独占第二行；操作按钮可换行，不挤压文件内容。 */
-  .source-preview__toolbar { flex-wrap: wrap; gap: 6px; padding: 8px 12px; }
+  .source-preview__toolbar {
+    flex-wrap: wrap;
+    gap: 6px;
+    padding: 8px 12px;
+  }
   .source-preview__toolbar button,
-  .source-preview__toolbar a { min-height: 44px; padding: 8px; font-size: 13px; display: inline-flex; align-items: center; }
-  .source-preview__toolbar .source-preview__directory-toggle { display: inline-flex; }
-  .source-preview__path { order: 1; flex: 0 0 100%; text-align: left; }
+  .source-preview__toolbar a {
+    min-height: 44px;
+    padding: 8px;
+    font-size: 13px;
+    display: inline-flex;
+    align-items: center;
+  }
+  .source-preview__toolbar .source-preview__directory-toggle {
+    display: inline-flex;
+  }
+  .source-preview__path {
+    order: 1;
+    flex: 0 0 100%;
+    text-align: left;
+  }
   /* 文件树和代码区交替占满宽度。CSS 媒体查询负责布局，避免 SSR/客户端宽度不一致。 */
-  .source-preview__sidebar { display: none; flex: 1 1 100%; border-right: 0; padding: 12px; }
-  .source-preview__body.is-tree-open .source-preview__sidebar { display: block; }
-  .source-preview__body.is-tree-open .source-preview__content { display: none; }
-  .source-preview__image-tools button { min-height: 44px; }
-  .source-preview__code :deep(pre) { padding: 16px; font-size: 13px; }
+  .source-preview__sidebar {
+    display: none;
+    flex: 1 1 100%;
+    border-right: 0;
+    padding: 12px;
+  }
+  .source-preview__body.is-tree-open .source-preview__sidebar {
+    display: block;
+  }
+  .source-preview__body.is-tree-open .source-preview__content {
+    display: none;
+  }
+  .source-preview__image-tools button {
+    min-height: 44px;
+  }
+  .source-preview__code :deep(pre) {
+    padding: 16px;
+    font-size: 13px;
+  }
 }
 </style>

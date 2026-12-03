@@ -1,19 +1,53 @@
 import fs from "node:fs";
 import path from "node:path";
-import type MarkdownIt from "markdown-it";
+import type { MarkdownRenderer } from "vitepress";
 import { createHighlighter } from "shiki";
 import { createDirectoryArchive } from "./directory-archive.ts";
-import type { AttachmentFile, AttachmentNode } from "../theme/attachment-tree";
+import type { AttachmentFile, AttachmentNode } from "../theme/attachment-tree.ts";
 
 // 扩展名决定预览方式；未知格式保留下载入口，避免把二进制内容当作代码。
-const languages: Record<string, string> = {
-  md: "markdown", mdx: "markdown", toml: "toml", json: "json", jsonc: "jsonc",
-  yaml: "yaml", yml: "yaml", js: "javascript", mjs: "javascript", cjs: "javascript",
-  ts: "typescript", jsx: "jsx", tsx: "tsx", vue: "vue", html: "html", htm: "html",
-  css: "css", scss: "scss", less: "less", sh: "bash", bash: "bash", zsh: "bash",
-  py: "python", sql: "sql", xml: "xml", svg: "xml", txt: "text", log: "text",
-  ini: "ini", conf: "text", env: "dotenv", csv: "text", go: "go", rs: "rust",
-  java: "java", c: "c", cpp: "cpp", h: "c", rb: "ruby", php: "php"
+const languages: Record<string,
+  string> = {
+  md: "markdown",
+  mdx: "markdown",
+  toml: "toml",
+  json: "json",
+  jsonc: "jsonc",
+  yaml: "yaml",
+  yml: "yaml",
+  js: "javascript",
+  mjs: "javascript",
+  cjs: "javascript",
+  ts: "typescript",
+  jsx: "jsx",
+  tsx: "tsx",
+  vue: "vue",
+  html: "html",
+  htm: "html",
+  css: "css",
+  scss: "scss",
+  less: "less",
+  sh: "bash",
+  bash: "bash",
+  zsh: "bash",
+  py: "python",
+  sql: "sql",
+  xml: "xml",
+  svg: "xml",
+  txt: "text",
+  log: "text",
+  ini: "ini",
+  conf: "text",
+  env: "dotenv",
+  csv: "text",
+  go: "go",
+  rs: "rust",
+  java: "java",
+  c: "c",
+  cpp: "cpp",
+  h: "c",
+  rb: "ruby",
+  php: "php"
 };
 // 组件属性可能包含任意源码，统一编码，避免 Markdown/Vue 编译器重新解释内容。
 const encode = (value: string) => encodeURIComponent(value).replace(/'/g, "%27");
@@ -31,11 +65,12 @@ export async function createSourcePreviewPlugin() {
   function readFile(file: string, suffix = ""): AttachmentFile {
     const relative = path.relative(root, file).replace(/\\/g, "/");
     const ext = path.extname(file).slice(1).toLowerCase();
-    const kind = /^(png|jpe?g|gif|webp|avif|bmp|ico|svg)$/.test(ext) ? "image"
+    const language = Object.hasOwn(languages, ext) ? languages[ext] : undefined;
+    const kind: AttachmentFile["kind"] = /^(png|jpe?g|gif|webp|avif|bmp|ico|svg)$/.test(ext) ? "image"
       : ext === "pdf" ? "pdf"
       : /^(mp3|wav|ogg|m4a|aac|flac|opus)$/.test(ext) ? "audio"
       : /^(mp4|webm|mov|m4v|ogv)$/.test(ext) ? "video"
-      : languages[ext] || !ext ? "text" : "file";
+      : language || !ext ? "text" : "file";
     const source = kind === "text" ? fs.readFileSync(file, "utf8") : "";
     return {
       kind,
@@ -44,7 +79,7 @@ export async function createSourcePreviewPlugin() {
       size: String(fs.statSync(file).size),
       source,
       markup: kind === "text" ? highlighter.codeToHtml(source, {
-        lang: languages[ext] ?? "text",
+        lang: language ?? "text",
         themes: { light: "github-light", dark: "github-dark" }
       }) : ""
     };
@@ -60,13 +95,17 @@ export async function createSourcePreviewPlugin() {
         const file = path.join(directory, entry.name);
         if (entry.isDirectory()) {
           const relative = path.relative(root, file).replace(/\\/g, "/");
-          return [{ kind: "directory", path: relative.split("/").slice(relative.split("/").indexOf("assets") + 1).join("/"), children: readDirectory(file) }];
+          return [{
+            kind: "directory",
+            path: relative.split("/").slice(relative.split("/").indexOf("assets") + 1).join("/"),
+            children: readDirectory(file)
+          }];
         }
         return entry.isFile() ? [readFile(file)] : [];
       });
   }
 
-  return (markdown: MarkdownIt): void => {
+  return (markdown: MarkdownRenderer): void => {
     // 在 inline 解析后处理 token，代码围栏和行内代码中的示例链接不会被误转换。
     markdown.core.ruler.after("inline", "source-preview", state => {
       for (const block of state.tokens) {
@@ -99,9 +138,13 @@ export async function createSourcePreviewPlugin() {
           if (!directory && !fs.statSync(file).isFile()) throw new Error(`无效的附件：${href}`);
           // 目录引用生成文件树而不是误报“附件不存在”；空目录也可正常打开。
           const attachment = directory ? {
-            kind: "directory", path: relative.split("/").slice(relative.split("/").indexOf("assets") + 1).join("/"),
+            kind: "directory",
+            path: relative.split("/").slice(relative.split("/").indexOf("assets") + 1).join("/"),
             // 下载目标绑定原始引用目录，不随右侧所选文件改变。
-            url: createDirectoryArchive(file, path.resolve(root, "../public/attachment-archives")), size: "0", source: "", markup: ""
+            url: createDirectoryArchive(file, path.resolve(root, "../public/attachment-archives")),
+            size: "0",
+            source: "",
+            markup: ""
           } : readFile(file, href.slice(rawPath.length));
           const tree = directory ? ` tree="${encode(JSON.stringify(readDirectory(file)))}"` : "";
           // 属性编码避免源码中的 HTML、引号和 Vue 插值参与模板编译。

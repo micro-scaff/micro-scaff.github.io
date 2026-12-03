@@ -1,4 +1,4 @@
-import type MarkdownIt from "markdown-it";
+import type { MarkdownRenderer } from "vitepress";
 
 const mermaidComponentPath = "@docs-config/markdown/MermaidDiagram.vue";
 
@@ -12,7 +12,7 @@ function isMermaidFence(info: string): boolean {
  * 保留其它代码块原有的 Shiki 高亮行为，只处理语言名完全等于 mermaid 的
  * 代码块。源码先进行 URI 编码，避免引号、尖括号和换行破坏生成的 Vue 模板。
  */
-export function mermaidMarkdownPlugin(markdown: MarkdownIt): void {
+export function mermaidMarkdownPlugin(markdown: MarkdownRenderer): void {
   const renderFence = markdown.renderer.rules.fence;
 
   // 只给实际包含 Mermaid 的页面注入局部组件导入。普通 Markdown 不会加载

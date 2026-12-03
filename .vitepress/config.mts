@@ -94,6 +94,21 @@ const config = async (): Promise<UserConfig<ThemeConfig>> => {
       /^http:\/\/localhost(?::\d+)?/
     ],
     markdown: {
+      // 兼容历史文档中的语言别名；无法确定语法的标记按纯文本显示。
+      languageAlias: {
+        vu: "vue",
+        "xml-dtd": "xml",
+        conf: "ini",
+        react: "jsx",
+        ets: "typescript",
+        ba: "bash",
+        mysql: "sql",
+        eetc: "txt",
+        etc: "txt",
+        url: "txt",
+        ".stylelintignore": "txt",
+        ".prettierignore": "txt"
+      },
       // 将 ```mermaid 代码块转换为页面内局部引入的 MermaidDiagram 组件。
       // 具体渲染放在浏览器端执行，避免 Mermaid 访问 DOM 时破坏 SSR 构建。
       config: markdown => {

@@ -29,17 +29,41 @@ const filename = (path: string) => path.split("/").pop();
 </template>
 
 <style scoped>
-.attachment-tree { list-style: none; padding: 0; margin: 0; }
-.attachment-tree .attachment-tree { padding-left: 16px; }
-.attachment-tree summary, .attachment-tree button {
-  width: 100%; padding: 7px 8px; border-radius: 4px; text-align: left;
-  font-size: 13px; line-height: 1.5; cursor: pointer; overflow-wrap: anywhere;
+.attachment-tree {
+  list-style: none;
+  padding: 0;
+  margin: 0;
 }
-.attachment-tree summary:hover, .attachment-tree button:hover { background: var(--vp-c-default-soft); }
-.attachment-tree button.is-selected { background: var(--vp-c-brand-soft); color: var(--vp-c-brand-1); }
-.attachment-tree button:focus-visible, .attachment-tree summary:focus-visible { outline: 2px solid var(--vp-c-brand-1); outline-offset: -2px; }
+.attachment-tree .attachment-tree {
+  padding-left: 16px;
+}
+.attachment-tree summary, .attachment-tree button {
+  width: 100%;
+  padding: 7px 8px;
+  border-radius: 4px;
+  text-align: left;
+  font-size: 13px;
+  line-height: 1.5;
+  cursor: pointer;
+  overflow-wrap: anywhere;
+}
+.attachment-tree summary:hover, .attachment-tree button:hover {
+  background: var(--vp-c-default-soft);
+}
+.attachment-tree button.is-selected {
+  background: var(--vp-c-brand-soft);
+  color: var(--vp-c-brand-1);
+}
+.attachment-tree button:focus-visible, .attachment-tree summary:focus-visible {
+  outline: 2px solid var(--vp-c-brand-1);
+  outline-offset: -2px;
+}
 /* 触屏使用更大的点击区域，长文件名允许折行。 */
 @media (max-width: 640px) {
-  .attachment-tree summary, .attachment-tree button { min-height: 44px; padding: 10px 8px; font-size: 14px; }
+  .attachment-tree summary, .attachment-tree button {
+    min-height: 44px;
+    padding: 10px 8px;
+    font-size: 14px;
+  }
 }
 </style>
