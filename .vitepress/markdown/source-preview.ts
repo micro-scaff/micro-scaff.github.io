@@ -15,10 +15,12 @@ const languages: Record<string, string> = {
   ini: "ini", conf: "text", env: "dotenv", csv: "text", go: "go", rs: "rust",
   java: "java", c: "c", cpp: "cpp", h: "c", rb: "ruby", php: "php"
 };
+// 组件属性可能包含任意源码，统一编码，避免 Markdown/Vue 编译器重新解释内容。
 const encode = (value: string) => encodeURIComponent(value).replace(/'/g, "%27");
 
 /** 在构建阶段统一转换 assets 附件引用，正文和 packages 源文件无需添加标记。 */
 export async function createSourcePreviewPlugin() {
+  // 只从生成后的站点源码读取附件，绝对路径不进入前端产物。
   const root = path.resolve(import.meta.dirname, "../../src");
   const highlighter = await createHighlighter({
     themes: ["github-light", "github-dark"],
@@ -48,6 +50,7 @@ export async function createSourcePreviewPlugin() {
     };
   }
 
+  /** 递归保存目录结构，文件节点共享单文件预览的数据格式。 */
   function readDirectory(directory: string): AttachmentNode[] {
     return fs.readdirSync(directory, { withFileTypes: true })
       // 不展开依赖、Git 元数据或符号链接；保留 .agents/.codex 等源码目录。
@@ -64,6 +67,7 @@ export async function createSourcePreviewPlugin() {
   }
 
   return (markdown: MarkdownIt): void => {
+    // 在 inline 解析后处理 token，代码围栏和行内代码中的示例链接不会被误转换。
     markdown.core.ruler.after("inline", "source-preview", state => {
       for (const block of state.tokens) {
         const tokens = block.children ?? [];
@@ -86,6 +90,11 @@ export async function createSourcePreviewPlugin() {
           if (!fs.existsSync(file)) {
             throw new Error(`附件不存在：${href}（${state.env.path}）`);
           }
+          // 真实路径也必须位于站点源码内，防止符号链接绕过相对路径检查。
+          const actualRelative = path.relative(fs.realpathSync(root), fs.realpathSync(file));
+          if (actualRelative === ".." || actualRelative.startsWith(`..${path.sep}`) || path.isAbsolute(actualRelative)) {
+            throw new Error(`附件路径超出站点目录：${href}`);
+          }
           const directory = fs.statSync(file).isDirectory();
           if (!directory && !fs.statSync(file).isFile()) throw new Error(`无效的附件：${href}`);
           // 目录引用生成文件树而不是误报“附件不存在”；空目录也可正常打开。
@@ -97,6 +106,7 @@ export async function createSourcePreviewPlugin() {
           const tree = directory ? ` tree="${encode(JSON.stringify(readDirectory(file)))}"` : "";
           // 属性编码避免源码中的 HTML、引号和 Vue 插值参与模板编译。
           const opening = `<SourcePreview path="${encode(attachment.path)}" url="${encode(attachment.url)}" kind="${attachment.kind}" size="${attachment.size}" source="${encode(attachment.source)}" markup="${encode(attachment.markup)}"${tree}>`;
+          // 普通图片保留原文缩略图，同时禁用旧图片查看器，避免两个弹层同时打开。
           if (token.type === "image") {
             const alt = markdown.utils.escapeHtml(token.content);
             token.type = "html_inline";

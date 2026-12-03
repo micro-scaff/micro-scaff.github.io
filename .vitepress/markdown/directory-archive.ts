@@ -35,6 +35,7 @@ export function createDirectoryArchive(directory: string, outputRoot: string): s
   }
   collect(directory);
 
+  // ZIP 由每个文件的本地头及压缩内容、中央目录索引、结束记录三部分组成。
   const localParts: Buffer[] = [];
   const centralParts: Buffer[] = [];
   let offset = 0;
@@ -47,6 +48,7 @@ export function createDirectoryArchive(directory: string, outputRoot: string): s
       throw new Error(`目录超出标准 ZIP 容量：${directory}`);
     }
     const checksum = crc32(entry.data);
+    // 本地文件头记录 CRC、压缩前后长度、文件名长度，后接文件名和压缩内容。
     const local = Buffer.alloc(30);
     local.writeUInt32LE(0x04034b50, 0);
     local.writeUInt16LE(20, 4);
@@ -59,6 +61,7 @@ export function createDirectoryArchive(directory: string, outputRoot: string): s
     local.writeUInt16LE(name.length, 26);
     localParts.push(local, name, compressed);
 
+    // 中央目录保存对应本地文件头的偏移量，供解压器快速定位文件。
     const central = Buffer.alloc(46);
     central.writeUInt32LE(0x02014b50, 0);
     central.writeUInt16LE(20, 4);
@@ -69,6 +72,8 @@ export function createDirectoryArchive(directory: string, outputRoot: string): s
     centralSize += central.length + name.length;
     offset += local.length + name.length + compressed.length;
   }
+  // 结束记录指明文件数量和中央目录位置；ZIP64 不在此实现范围内。
+  if (centralSize > 0xffffffff) throw new Error(`目录超出标准 ZIP 容量：${directory}`);
   const end = Buffer.alloc(22);
   end.writeUInt32LE(0x06054b50, 0);
   end.writeUInt16LE(entries.length, 8);
@@ -78,6 +83,8 @@ export function createDirectoryArchive(directory: string, outputRoot: string): s
   const archive = Buffer.concat([...localParts, ...centralParts, end]);
   const filename = `${createHash("sha256").update(archive).digest("hex")}.zip`;
   fs.mkdirSync(outputRoot, { recursive: true });
-  fs.writeFileSync(path.join(outputRoot, filename), archive);
+  // 相同内容无需反复写入，避免开发服务因相同 ZIP 更新再次触发刷新。
+  const target = path.join(outputRoot, filename);
+  if (!fs.existsSync(target)) fs.writeFileSync(target, archive);
   return `/attachment-archives/${filename}`;
 }

@@ -13,7 +13,12 @@ const props = defineProps<{
 }>();
 // 目录中的文件资料已在构建时生成，切换文件无需跳转页面或再次读取接口。
 const tree = computed<AttachmentNode[]>(() => JSON.parse(decodeURIComponent(props.tree ?? "%5B%5D")));
+// 原始引用类型决定布局和下载目标；当前文件类型仅决定右侧预览内容。
+const isDirectory = computed(() => props.kind === "directory");
 const selectedPath = ref("");
+// 手机默认展示代码，点击“文件目录”切换为全宽文件树；桌面始终保留双栏。
+const mobileTreeOpen = ref(false);
+const directoryToggle = ref<HTMLButtonElement>();
 const files = computed(() => flattenFiles(tree.value));
 const active = computed(() => files.value.find(file => file.path === selectedPath.value) ?? defaultFile(tree.value));
 const kind = computed(() => active.value?.kind ?? props.kind);
@@ -25,7 +30,7 @@ const url = computed(() => withBase(active.value?.url ?? decodeURIComponent(prop
 const downloadUrl = computed(() => withBase(decodeURIComponent(props.url)));
 const downloadName = computed(() => {
   const name = decodeURIComponent(props.path).split("/").filter(Boolean).pop() ?? "attachments";
-  return props.kind === "directory" ? `${name}.zip` : name;
+  return isDirectory.value ? `${name}.zip` : name;
 });
 const fileSize = computed(() => {
   const bytes = Number(active.value?.size ?? props.size);
@@ -47,6 +52,11 @@ let copyTimer: ReturnType<typeof setTimeout> | undefined;
 /** 文件切换同时重置媒体状态；右侧容器按路径重建，滚动位置也随之归零。 */
 function selectFile(file: AttachmentFile) {
   selectedPath.value = file.path;
+  // 手机选中文件后自动返回代码区，避免文件树长期占用有限屏幕宽度。
+  if (mobileTreeOpen.value) {
+    mobileTreeOpen.value = false;
+    void nextTick(() => directoryToggle.value?.focus({ preventScroll: true }));
+  }
   failed.value = false;
   zoom.value = 1;
   rotation.value = 0;
@@ -57,6 +67,8 @@ function selectFile(file: AttachmentFile) {
 // 原生模态 dialog 位于浏览器顶层，覆盖导航并自动限制焦点在弹层内。
 // 锁定正文滚动，关闭时恢复，避免返回后丢失阅读位置。
 async function open() {
+  if (visible.value) return;
+  mobileTreeOpen.value = false;
   selectedPath.value = defaultFile(tree.value)?.path ?? "";
   failed.value = false;
   zoom.value = 1;
@@ -78,13 +90,18 @@ function close() {
   trigger.value?.focus({ preventScroll: true });
 }
 
+/** 等待剪贴板操作期间可能已经切换文件或关闭弹层，因此只更新原文件的反馈。 */
 async function copy() {
+  const copiedPath = path.value;
+  let result: string;
   try {
     await navigator.clipboard.writeText(source.value);
-    copyLabel.value = "已复制";
+    result = "已复制";
   } catch {
-    copyLabel.value = "复制失败，请选择代码复制";
+    result = "复制失败";
   }
+  if (!visible.value || path.value !== copiedPath) return;
+  copyLabel.value = result;
   clearTimeout(copyTimer);
   copyTimer = setTimeout(() => { copyLabel.value = "复制代码"; }, 2500);
 }
@@ -107,12 +124,20 @@ onBeforeUnmount(close);
     >
       <header class="source-preview__toolbar">
         <button type="button" autofocus title="返回原文（Esc）" @click="close">← 返回</button>
+        <button
+          v-if="isDirectory"
+          ref="directoryToggle"
+          type="button"
+          class="source-preview__directory-toggle"
+          :aria-expanded="mobileTreeOpen"
+          @click="mobileTreeOpen = !mobileTreeOpen"
+        >{{ mobileTreeOpen ? '查看文件' : '文件目录' }}</button>
         <span class="source-preview__path" :title="path">{{ path }}</span>
         <button v-if="kind === 'text'" type="button" aria-live="polite" @click="copy">{{ copyLabel }}</button>
-        <a :href="downloadUrl" :download="downloadName">{{ props.kind === 'directory' ? '下载整个目录' : '下载' }}</a>
+        <a :href="downloadUrl" :download="downloadName">{{ isDirectory ? '下载整个目录' : '下载' }}</a>
       </header>
-      <div class="source-preview__body">
-        <nav v-if="props.kind === 'directory'" class="source-preview__sidebar" aria-label="附件文件目录">
+      <div class="source-preview__body" :class="{ 'is-tree-open': mobileTreeOpen }">
+        <nav v-if="isDirectory" class="source-preview__sidebar" aria-label="附件文件目录">
           <p class="source-preview__directory">{{ decodeURIComponent(props.path) }}/</p>
           <AttachmentTree :nodes="tree" :selected="active?.path" @select="selectFile" />
         </nav>
@@ -123,7 +148,7 @@ onBeforeUnmount(close);
             <p>无法预览此文件，可以重试或下载后查看。</p>
             <button type="button" @click="failed = false; retryKey++">重试</button>
           </div>
-          <!-- 媒体 URL 与下载 URL 相同；不支持的格式由浏览器报错后提供重试。 -->
+          <!-- 媒体始终使用当前所选文件 URL；顶部下载则使用原始引用目标。 -->
           <template v-else-if="kind === 'image'">
             <div class="source-preview__image-tools" aria-label="图片操作">
               <button type="button" aria-label="缩小" @click="zoom = Math.max(0.2, zoom - 0.2)">−</button>
@@ -179,7 +204,9 @@ onBeforeUnmount(close);
   height: 100dvh;
   max-height: none;
   margin: 0;
-  padding: 0;
+  /* iOS 等设备的安全区域保留给系统状态栏和底部手势条。 */
+  box-sizing: border-box;
+  padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
   border: 0;
   color: var(--vp-c-text-1);
   background: var(--vp-c-bg);
@@ -216,7 +243,8 @@ onBeforeUnmount(close);
   font-family: var(--vp-font-family-mono);
   font-size: 13px;
 }
-/* 文件树和右侧内容独立滚动；窄屏也保留两栏，避免切换文件时丢失代码区域。 */
+/* 桌面双栏独立滚动；min-width: 0 防止代码长行撑开整个弹层。 */
+.source-preview__toolbar .source-preview__directory-toggle { display: none; }
 .source-preview__body { display: flex; flex: 1; min-height: 0; }
 .source-preview__sidebar {
   flex: 0 0 260px; min-width: 0; overflow: auto; padding: 16px 12px;
@@ -259,10 +287,17 @@ onBeforeUnmount(close);
 .source-preview__image-stage { flex: 1; min-height: 0; overflow: auto; padding: 24px; }
 .source-preview__image-stage img { display: block; max-width: none; height: auto; margin: auto; }
 @media (max-width: 640px) {
-  .source-preview__sidebar { flex-basis: 34%; padding: 12px 6px; }
-  .source-preview__toolbar { gap: 8px; padding: 12px; }
+  /* 手机分两行工具栏，路径独占第二行；操作按钮可换行，不挤压文件内容。 */
+  .source-preview__toolbar { flex-wrap: wrap; gap: 6px; padding: 8px 12px; }
   .source-preview__toolbar button,
-  .source-preview__toolbar a { padding: 6px 8px; font-size: 13px; }
+  .source-preview__toolbar a { min-height: 44px; padding: 8px; font-size: 13px; display: inline-flex; align-items: center; }
+  .source-preview__toolbar .source-preview__directory-toggle { display: inline-flex; }
+  .source-preview__path { order: 1; flex: 0 0 100%; text-align: left; }
+  /* 文件树和代码区交替占满宽度。CSS 媒体查询负责布局，避免 SSR/客户端宽度不一致。 */
+  .source-preview__sidebar { display: none; flex: 1 1 100%; border-right: 0; padding: 12px; }
+  .source-preview__body.is-tree-open .source-preview__sidebar { display: block; }
+  .source-preview__body.is-tree-open .source-preview__content { display: none; }
+  .source-preview__image-tools button { min-height: 44px; }
   .source-preview__code :deep(pre) { padding: 16px; font-size: 13px; }
 }
 </style>
