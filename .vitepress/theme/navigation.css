@@ -258,3 +258,56 @@
     transition: none;
   }
 }
+
+/* Desktop flyouts: bounded surfaces, wrapping labels, and a clear active row. */
+@media (min-width: 960px) {
+  .Layout .VPNavBar .VPMenu {
+    min-width: 220px;
+    max-width: min(360px, calc(100vw - 48px));
+    max-height: calc(100dvh - var(--vp-nav-height) - 24px);
+    padding: 10px;
+    box-shadow: 0 6px 16px rgb(0 0 0 / 5%), 0 20px 48px rgb(0 0 0 / 12%);
+    scrollbar-width: thin;
+  }
+
+  .Layout .VPNavBar .VPMenuLink .link {
+    padding: 9px 12px;
+    line-height: 1.7;
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+
+  .Layout .VPNavBar .VPMenuLink .link.active {
+    background: var(--vp-c-brand-soft);
+    font-weight: 600;
+  }
+
+  .Layout .VPNavBar .VPMenuGroup .title {
+    color: var(--vp-c-text-2);
+    font-size: 12px;
+    letter-spacing: 0.03em;
+  }
+
+  .Layout .VPLocalNavOutlineDropdown .items {
+    width: min(380px, calc(100vw - var(--vp-sidebar-width) - 64px));
+    border-radius: 14px;
+    box-shadow: 0 6px 16px rgb(0 0 0 / 5%), 0 20px 48px rgb(0 0 0 / 12%);
+  }
+
+  .Layout .VPLocalNavOutlineDropdown .header {
+    border-bottom: 1px solid var(--ms-border);
+    background: var(--ms-surface);
+  }
+
+  .Layout .VPLocalNavOutlineDropdown .outline {
+    padding-top: 10px;
+    padding-bottom: 10px;
+    background: var(--ms-surface);
+  }
+
+  .Layout .VPLocalNavOutlineDropdown .outline-link:hover {
+    border-radius: 6px;
+    background: var(--vp-c-brand-soft);
+    color: var(--vp-c-brand-1);
+  }
+}

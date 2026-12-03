@@ -436,5 +436,46 @@ onBeforeUnmount(() => {
     overflow-x: auto;
   }
 }
+@media (min-width: 960px) {
+  .docs-image-viewer {
+    background: rgb(9 14 26 / 90%);
+    backdrop-filter: blur(8px);
+  }
+
+  .docs-image-viewer__toolbar {
+    bottom: 32px;
+    gap: 10px;
+    padding: 10px 14px;
+    border: 1px solid rgb(255 255 255 / 18%);
+    border-radius: 16px;
+    background: rgb(25 31 44 / 95%);
+    box-shadow: 0 12px 40px rgb(0 0 0 / 28%);
+    font-size: 13px;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .docs-image-viewer__toolbar span {
+    min-width: 48px;
+    text-align: center;
+  }
+
+  .docs-image-viewer__toolbar button {
+    min-width: 40px;
+    height: 40px;
+    border-radius: 10px;
+  }
+
+  .docs-image-viewer__close {
+    top: 28px;
+    right: 32px;
+    border: 1px solid rgb(255 255 255 / 18%);
+    border-radius: 12px;
+  }
+
+  .docs-image-viewer button:focus-visible {
+    outline: 2px solid #93b4ff;
+    outline-offset: 3px;
+  }
+}
 </style>
 

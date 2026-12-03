@@ -152,4 +152,15 @@ onUnmounted(() => {
   /* 提示只负责展示，不截获指针，避免遮挡链接或干扰离开事件。 */
   pointer-events: none;
 }
+@media (min-width: 960px) {
+  .outline-tooltip {
+    padding: 12px 16px;
+    border-color: var(--ms-border);
+    border-radius: 10px;
+    background: var(--ms-surface);
+    box-shadow: 0 8px 16px rgb(0 0 0 / 6%), 0 20px 48px rgb(0 0 0 / 12%);
+    font-size: 13px;
+    line-height: 1.8;
+  }
+}
 </style>

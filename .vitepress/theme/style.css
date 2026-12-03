@@ -143,29 +143,37 @@
   }
 }
 
-/*
- * 1280px 以下主题使用下拉页内目录，标题保留单行完整内容。
- * 外层提供双向滚动，内层按最长标题展开；仅开启 overflow 而不展开内层，
- * 标题仍会被原有省略规则截断。布局祖先用于覆盖主题 scoped 样式的优先级。
- */
+/* 窄屏页内目录按面板宽度换行，只在纵向滚动。 */
 @media (max-width: 1279px) {
   .Layout .VPLocalNavOutlineDropdown .items {
-    /* 继续沿用主题的最大高度，目录过长时可纵向滚动。 */
-    overflow: auto;
+    grid-template-columns: minmax(0, 1fr);
+    overflow-x: hidden;
+    overflow-y: auto;
   }
 
   .Layout .VPLocalNavOutlineDropdown .outline {
-    /* 长标题撑开滚动内容；短目录至少填满下拉面板。 */
-    width: max-content;
-    min-width: 100%;
+    width: 100%;
+    min-width: 0;
+  }
+
+  .Layout .VPLocalNavOutlineDropdown .VPDocOutlineItem {
+    min-width: 0;
+    padding-right: 16px;
+    padding-left: 16px;
+  }
+
+  .Layout .VPLocalNavOutlineDropdown .VPDocOutlineItem.nested {
+    padding-right: 0;
+    padding-left: 12px;
   }
 
   .Layout .VPLocalNavOutlineDropdown .outline-link {
-    /* 增加点击区高度，并取消主题的单行裁切，让外层负责横向滚动。 */
-    padding-top: 0.375rem;
-    padding-bottom: 0.375rem;
-    line-height: 1.6;
-    white-space: nowrap;
+    padding-top: 8px;
+    padding-bottom: 8px;
+    line-height: 1.7;
+    white-space: normal;
+    overflow-wrap: anywhere;
+    word-break: normal;
     overflow: visible;
     text-overflow: clip;
   }

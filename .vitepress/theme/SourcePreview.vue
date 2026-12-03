@@ -411,4 +411,87 @@ onBeforeUnmount(close);
     font-size: 13px;
   }
 }
+/* 桌面预览保留独立工作区，窄屏继续使用全屏布局。 */
+@media (min-width: 960px) {
+  .source-preview {
+    width: min(1440px, calc(100vw - 80px));
+    height: calc(100dvh - 80px);
+    max-height: 1040px;
+    margin: auto;
+    padding: 0;
+    overflow: hidden;
+    border: 1px solid var(--ms-border);
+    border-radius: 18px;
+    background: var(--ms-surface);
+    box-shadow: 0 24px 80px rgb(0 0 0 / 28%);
+  }
+
+  .source-preview::backdrop {
+    background: rgb(15 23 42 / 55%);
+    backdrop-filter: blur(6px);
+  }
+
+  .source-preview__toolbar {
+    min-height: 72px;
+    padding: 16px 20px;
+    border-color: var(--ms-border);
+    background: var(--ms-surface-muted);
+  }
+
+  .source-preview__toolbar button,
+  .source-preview__toolbar a,
+  .source-preview__image-tools button,
+  .source-preview__message button {
+    min-height: 36px;
+    border-color: var(--ms-border);
+    border-radius: 8px;
+    background: var(--ms-surface);
+    font-size: 13px;
+    transition: background-color 160ms ease, border-color 160ms ease;
+  }
+
+  .source-preview__toolbar :is(button, a):hover,
+  .source-preview__image-tools button:hover,
+  .source-preview__message button:hover {
+    border-color: var(--vp-c-brand-1);
+    background: var(--vp-c-brand-soft);
+  }
+
+  .source-preview :is(button, a, [tabindex]):focus-visible {
+    outline: 2px solid var(--vp-c-brand-1);
+    outline-offset: -2px;
+  }
+
+  .source-preview__path {
+    padding: 0 12px;
+    white-space: normal;
+    overflow-wrap: anywhere;
+    line-height: 1.6;
+  }
+
+  .source-preview__sidebar {
+    flex-basis: 280px;
+    padding: 20px 16px;
+    border-color: var(--ms-border);
+    background: var(--ms-surface-muted);
+  }
+
+  .source-preview__sidebar,
+  .source-preview__code,
+  .source-preview__image-stage {
+    scrollbar-width: thin;
+    scrollbar-color: var(--ms-border) transparent;
+  }
+
+  .source-preview__image-tools {
+    border-color: var(--ms-border);
+    background: var(--ms-surface-muted);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .source-preview :is(button, a) {
+    transition: none;
+  }
+}
 </style>
