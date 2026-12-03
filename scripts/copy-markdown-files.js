@@ -53,13 +53,13 @@ const copyConfigs = [
     outDir: "src/learn",
     entry: "packages/learn",
     copyFiles: true,
-    file: [/\.md$/, /^images\//]
+    file: [/\.md$/, /^images\//, /(?:^|\/)assets\//]
   },
   {
     outDir: "src/interview-files",
     entry: "packages/interview-files",
     copyFiles: true,
-    file: [/\.md$/, /^assets\//]
+    file: [/\.md$/, /(?:^|\/)assets\//]
   }
 ];
 
@@ -74,3 +74,23 @@ fs.copyFileSync(
   path.join(projectRoot, "index.md"),
   path.join(projectRoot, "src/index.md")
 );
+
+// assets 全部作为静态附件发布（包含 .agents 等隐藏子目录）。
+// 与 src 保留同一相对结构，预览、下载和媒体播放共用稳定 URL。
+// 每次重建先清理，避免已删除的附件继续被发布。
+const attachmentsRoot = path.join(projectRoot, "public/attachments");
+fs.rmSync(attachmentsRoot, { recursive: true, force: true });
+function copyAttachments(directory) {
+  for (const entry of fs.readdirSync(directory, { withFileTypes: true })) {
+    if (!entry.isDirectory()) continue;
+    const source = path.join(directory, entry.name);
+    if (entry.name === "assets") {
+      const target = path.join(attachmentsRoot, path.relative(path.join(projectRoot, "src"), source));
+      fs.mkdirSync(path.dirname(target), { recursive: true });
+      fs.cpSync(source, target, { recursive: true });
+    } else {
+      copyAttachments(source);
+    }
+  }
+}
+copyAttachments(path.join(projectRoot, "src"));

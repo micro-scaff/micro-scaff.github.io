@@ -238,7 +238,9 @@ function scanSection(
     fs.readdirSync(currentDir, {
       withFileTypes: true
     }).forEach(entry => {
-      if (entry.name.startsWith(".")) {
+      // assets 内允许 .agents/.codex 等隐藏目录，附件不进入文档菜单。
+      const isAsset = relativeDir.split("/").includes("assets") || entry.name === "assets";
+      if (entry.name.startsWith(".") && !isAsset) {
         return;
       }
 
@@ -294,7 +296,7 @@ function scanSection(
         targetName
       ));
 
-      if (!entry.name.toLowerCase().endsWith(".md")) {
+      if (isAsset || !entry.name.toLowerCase().endsWith(".md")) {
         files.push({
           kind: "asset",
           source,

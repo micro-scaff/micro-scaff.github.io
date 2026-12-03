@@ -12,6 +12,7 @@ import {
   menuExternalLink
 } from "./menu/index.ts";
 import { mermaidMarkdownPlugin } from "./markdown/mermaid.ts";
+import { createSourcePreviewPlugin } from "./markdown/source-preview.ts";
 
 type MenuRules = {
   nav: DefaultTheme.NavItemWithLink;
@@ -44,6 +45,7 @@ function applyMenuRules(
 
 // https://vitepress.dev/reference/site-config
 const config = async (): Promise<UserConfig<ThemeConfig>> => {
+  const sourcePreviewPlugin = await createSourcePreviewPlugin();
   const buildTime = new Intl.DateTimeFormat("zh-CN", {
     timeZone: "Asia/Shanghai",
     year: "numeric",
@@ -75,6 +77,7 @@ const config = async (): Promise<UserConfig<ThemeConfig>> => {
     description: "Micro Scaff",
     // src 只是文档源码目录，不应出现在最终访问地址中。
     srcDir: "src",
+    srcExclude: ["**/assets/**"],
     vite: {
       // srcDir 会改变 VitePress 默认的 public 查找位置，这里继续使用仓库根目录的 public。
       publicDir: "../public",
@@ -94,6 +97,7 @@ const config = async (): Promise<UserConfig<ThemeConfig>> => {
       // 具体渲染放在浏览器端执行，避免 Mermaid 访问 DOM 时破坏 SSR 构建。
       config: markdown => {
         markdown.use(mermaidMarkdownPlugin);
+        markdown.use(sourcePreviewPlugin);
       }
     },
     head: [

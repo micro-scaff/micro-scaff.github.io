@@ -4,6 +4,7 @@ import type {
 
 import DefaultTheme from "vitepress/theme";
 import Layout from "./Layout.vue";
+import SourcePreview from "./SourcePreview.vue";
 
 // @ts-ignore
 import "./style.css";
@@ -11,4 +12,7 @@ import "./style.css";
 export default {
   extends: DefaultTheme,
   Layout,
+  enhanceApp({ app }) {
+    app.component("SourcePreview", SourcePreview);
+  },
 } satisfies Theme;
