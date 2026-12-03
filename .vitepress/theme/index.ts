@@ -8,6 +8,8 @@ import SourcePreview from "./SourcePreview.vue";
 
 // @ts-ignore
 import "./style.css";
+import "./navigation.css";
+import "./reading.css";
 
 export default {
   extends: DefaultTheme,

@@ -1,0 +1,260 @@
+/* Navigation surfaces share the homepage palette in both color schemes. */
+:root {
+  --vp-sidebar-bg-color: var(--ms-surface-muted);
+  --vp-nav-bg-color: var(--ms-surface);
+  --vp-nav-divider-color: var(--ms-border);
+  --ms-nav-hover: color-mix(in srgb, var(--vp-c-brand-1) 5%, var(--ms-surface));
+}
+
+.Layout .VPNavBarTitle .title {
+  gap: 2px;
+  font-weight: 700;
+  letter-spacing: -0.025em;
+}
+
+.Layout .VPNavBarTitle .logo {
+  width: 28px;
+  height: 28px;
+  border-radius: 7px;
+}
+
+.Layout .VPNavBarMenuLink,
+.Layout .VPNavBarMenuGroup > .button {
+  position: relative;
+  transition: color 180ms ease, background-color 180ms ease;
+}
+
+.Layout .VPNavBarMenuLink::after,
+.Layout .VPNavBarMenuGroup > .button::after {
+  position: absolute;
+  right: 12px;
+  bottom: 0;
+  left: 12px;
+  height: 3px;
+  border-radius: 3px 3px 0 0;
+  background: var(--vp-c-brand-1);
+  opacity: 0;
+  content: "";
+  transition: opacity 180ms ease;
+}
+
+.Layout .VPNavBarMenuLink.active,
+.Layout .VPNavBarMenuGroup.active > .button {
+  background: var(--vp-c-brand-soft);
+  color: var(--vp-c-brand-1);
+}
+
+.Layout .VPNavBarMenuLink.active::after,
+.Layout .VPNavBarMenuGroup.active > .button::after {
+  opacity: 1;
+}
+
+.Layout .VPNavBar .VPMenu {
+  border: 1px solid var(--ms-border);
+  border-radius: 14px;
+  background: var(--ms-surface);
+  box-shadow: 0 12px 40px rgb(15 23 42 / 12%);
+}
+
+.Layout .VPNavBar .VPMenuLink .link {
+  min-height: 36px;
+  border-radius: 7px;
+}
+
+.Layout .VPSidebar,
+.Layout .VPSidebar .curtain {
+  background: var(--ms-surface-muted);
+}
+
+.Layout .VPSidebar {
+  border-right: 1px solid var(--ms-border);
+  scrollbar-width: thin;
+  scrollbar-color: var(--ms-border) transparent;
+  scrollbar-gutter: stable;
+}
+
+.sidebar-heading {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  margin: 24px 0 16px;
+  padding: 0 10px 14px;
+  border-bottom: 1px solid var(--ms-border);
+  color: var(--vp-c-text-2);
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+}
+
+.sidebar-heading-label {
+  padding: 2px 6px;
+  border: 1px solid var(--ms-border);
+  border-radius: 5px;
+  color: var(--vp-c-text-2);
+  font-size: 10px;
+  letter-spacing: 0.1em;
+}
+
+.Layout .VPSidebar .group + .group {
+  margin-top: 8px;
+  border-top-color: var(--ms-border);
+  padding-top: 16px;
+}
+
+.Layout .VPSidebarItem > .item {
+  align-items: center;
+  min-width: 0;
+  margin: 2px 0;
+  border-radius: 8px;
+  transition: background-color 160ms ease;
+}
+
+.Layout .VPSidebarItem > .item > .link {
+  min-width: 0;
+  min-height: 36px;
+  padding: 6px 10px;
+  border-radius: 8px;
+}
+
+.Layout .VPSidebarItem > .item .text {
+  min-width: 0;
+  padding: 0;
+  font-size: 13px;
+  font-weight: 450;
+  line-height: 1.7;
+  overflow: visible;
+  overflow-wrap: anywhere;
+  white-space: normal;
+  text-overflow: clip;
+}
+
+.Layout .VPSidebarItem > .item > .text {
+  padding: 8px 10px;
+  font-weight: 650;
+  color: var(--vp-c-text-1);
+}
+
+.Layout .VPSidebarItem.is-active > .item {
+  background: var(--vp-c-brand-soft);
+}
+
+.Layout .VPSidebarItem.is-active > .item > .link {
+  background: transparent;
+}
+
+.Layout .VPSidebarItem.is-active > .item .text {
+  color: var(--vp-c-brand-1);
+  font-weight: 650;
+}
+
+.Layout .VPSidebarItem.is-active > .item > .indicator {
+  top: 9px;
+  bottom: 9px;
+  left: 0;
+  width: 3px;
+  border-radius: 3px;
+  background: var(--vp-c-brand-1);
+}
+
+.Layout .VPSidebarItem .items {
+  margin-left: 10px;
+  padding-left: 10px;
+  border-left: 1px solid var(--ms-border);
+}
+
+.Layout .VPSidebarItem .caret {
+  display: flex;
+  flex-shrink: 0;
+  width: 32px;
+  height: 36px;
+  margin-right: 0;
+  border-radius: 6px;
+  color: var(--vp-c-text-2);
+}
+
+/* Keep the marker's coordinate system intact for active-anchor tracking. */
+.Layout .VPDocAsideOutline {
+  border: 1px solid var(--ms-border);
+  border-radius: 12px;
+  padding: 16px 12px;
+  background: var(--ms-surface-muted);
+}
+
+.Layout .VPDocAsideOutline > .content {
+  padding-left: 12px;
+  border-left-color: var(--ms-border);
+}
+
+.Layout .VPDocAsideOutline .outline-title {
+  padding: 0 8px 8px;
+  color: var(--vp-c-text-1);
+  font-size: 12px;
+  letter-spacing: 0.04em;
+}
+
+.Layout .VPDocAsideOutline .outline-link {
+  margin: 2px 0;
+  padding: 6px 8px;
+  border-radius: 6px;
+  font-size: 13px;
+  line-height: 1.65;
+  /* Retain ellipsis and the existing keyboard-accessible full-title tooltip. */
+}
+
+.Layout .VPDocAsideOutline .outline-link.active {
+  color: var(--vp-c-brand-1);
+  background: var(--vp-c-brand-soft);
+  font-weight: 600;
+}
+
+.Layout .VPDocAsideOutline .nested {
+  padding-right: 0;
+  padding-left: 12px;
+}
+
+.Layout .VPLocalNav {
+  border-bottom-color: var(--ms-border);
+  background: var(--ms-surface);
+}
+
+.Layout .VPLocalNavOutlineDropdown .items {
+  border: 1px solid var(--ms-border);
+  border-radius: 12px;
+  background: var(--ms-surface);
+  box-shadow: 0 12px 32px rgb(15 23 42 / 10%);
+}
+
+.Layout :is(.VPNav, .VPSidebar, .VPDocAsideOutline, .VPLocalNav) :is(a, button):focus-visible {
+  outline: 2px solid var(--vp-c-brand-1);
+  outline-offset: -2px;
+  border-radius: 6px;
+}
+
+@media (hover: hover) {
+  .Layout .VPNavBarMenuLink:hover,
+  .Layout .VPNavBarMenuGroup > .button:hover,
+  .Layout .VPSidebarItem > .item:hover,
+  .Layout .VPDocAsideOutline .outline-link:hover {
+    background: var(--ms-nav-hover);
+  }
+}
+
+@media (max-width: 959px) {
+  .Layout .VPSidebarItem > .item > .link,
+  .Layout .VPSidebarItem .caret {
+    min-height: 44px;
+  }
+
+  .Layout .VPSidebarItem > .item .text {
+    font-size: 14px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .Layout :is(.VPNav, .VPSidebar, .VPDocAsideOutline, .VPLocalNav) *,
+  .Layout .VPNavBarMenuLink::after,
+  .Layout .VPNavBarMenuGroup > .button::after {
+    transition: none;
+  }
+}

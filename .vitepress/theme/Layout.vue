@@ -4,6 +4,8 @@ import type { DefaultTheme as DefaultThemeTypes } from "vitepress";
 import DefaultTheme from "vitepress/theme";
 import { useData } from "vitepress";
 import ImageViewer from "./ImageViewer.vue";
+import HeroLogo from "./HeroLogo.vue";
+import DocBreadcrumb from "./DocBreadcrumb.vue";
 import OutlineTooltip from "./OutlineTooltip.vue";
 
 const { Layout } = DefaultTheme;
@@ -12,6 +14,21 @@ const { frontmatter, theme } = useData<DefaultThemeTypes.Config & { buildTime: s
 
 <template>
   <Layout>
+    <template #home-hero-info-before>
+      <p class="home-hero-kicker"><span aria-hidden="true"></span> 开发、记录、持续构建</p>
+    </template>
+    <template #doc-before>
+      <DocBreadcrumb />
+    </template>
+    <template #home-hero-image>
+      <HeroLogo />
+    </template>
+    <template #sidebar-nav-before>
+      <div class="sidebar-heading">
+        <span>文档导航</span>
+        <span class="sidebar-heading-label" aria-hidden="true">DOCS</span>
+      </div>
+    </template>
     <template #layout-bottom>
       <p v-if="frontmatter.layout === 'home'" class="build-time">
         更新时间：{{ theme.buildTime }}
