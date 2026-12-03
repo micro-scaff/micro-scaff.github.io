@@ -2,6 +2,8 @@ import fs from "node:fs";
 import path from "node:path";
 import type MarkdownIt from "markdown-it";
 import { createHighlighter } from "shiki";
+import { createDirectoryArchive } from "./directory-archive.ts";
+import type { AttachmentFile, AttachmentNode } from "../theme/attachment-tree";
 
 // 扩展名决定预览方式；未知格式保留下载入口，避免把二进制内容当作代码。
 const languages: Record<string, string> = {
@@ -23,6 +25,44 @@ export async function createSourcePreviewPlugin() {
     langs: [...new Set(Object.values(languages).filter(lang => lang !== "text"))]
   });
 
+  // 单文件引用与目录树使用相同的高亮、下载路径及文件类型规则。
+  function readFile(file: string, suffix = ""): AttachmentFile {
+    const relative = path.relative(root, file).replace(/\\/g, "/");
+    const ext = path.extname(file).slice(1).toLowerCase();
+    const kind = /^(png|jpe?g|gif|webp|avif|bmp|ico|svg)$/.test(ext) ? "image"
+      : ext === "pdf" ? "pdf"
+      : /^(mp3|wav|ogg|m4a|aac|flac|opus)$/.test(ext) ? "audio"
+      : /^(mp4|webm|mov|m4v|ogv)$/.test(ext) ? "video"
+      : languages[ext] || !ext ? "text" : "file";
+    const source = kind === "text" ? fs.readFileSync(file, "utf8") : "";
+    return {
+      kind,
+      path: relative.split("/").slice(relative.split("/").indexOf("assets") + 1).join("/"),
+      url: `/attachments/${relative.split("/").map(encodeURIComponent).join("/")}${suffix}`,
+      size: String(fs.statSync(file).size),
+      source,
+      markup: kind === "text" ? highlighter.codeToHtml(source, {
+        lang: languages[ext] ?? "text",
+        themes: { light: "github-light", dark: "github-dark" }
+      }) : ""
+    };
+  }
+
+  function readDirectory(directory: string): AttachmentNode[] {
+    return fs.readdirSync(directory, { withFileTypes: true })
+      // 不展开依赖、Git 元数据或符号链接；保留 .agents/.codex 等源码目录。
+      .filter(entry => !["node_modules", ".git", ".DS_Store"].includes(entry.name) && !entry.isSymbolicLink())
+      .sort((a, b) => Number(b.isDirectory()) - Number(a.isDirectory()) || a.name.localeCompare(b.name, "zh-CN"))
+      .flatMap((entry): AttachmentNode[] => {
+        const file = path.join(directory, entry.name);
+        if (entry.isDirectory()) {
+          const relative = path.relative(root, file).replace(/\\/g, "/");
+          return [{ kind: "directory", path: relative.split("/").slice(relative.split("/").indexOf("assets") + 1).join("/"), children: readDirectory(file) }];
+        }
+        return entry.isFile() ? [readFile(file)] : [];
+      });
+  }
+
   return (markdown: MarkdownIt): void => {
     markdown.core.ruler.after("inline", "source-preview", state => {
       for (const block of state.tokens) {
@@ -43,34 +83,24 @@ export async function createSourcePreviewPlugin() {
           if (relative.startsWith("../") || path.isAbsolute(relative) || !relative.split("/").includes("assets")) {
             throw new Error(`附件路径超出站点目录：${href}`);
           }
-          if (!fs.existsSync(file) || !fs.statSync(file).isFile()) {
+          if (!fs.existsSync(file)) {
             throw new Error(`附件不存在：${href}（${state.env.path}）`);
           }
-          const ext = path.extname(file).slice(1).toLowerCase();
-          const kind = /^(png|jpe?g|gif|webp|avif|bmp|ico|svg)$/.test(ext) ? "image"
-            : ext === "pdf" ? "pdf"
-            : /^(mp3|wav|ogg|m4a|aac|flac|opus)$/.test(ext) ? "audio"
-            : /^(mp4|webm|mov|m4v|ogv)$/.test(ext) ? "video"
-            : languages[ext] || !ext ? "text" : "file";
-          // 公共附件由复制脚本同步；URL 保留真实目录，标题只显示 assets 之后的路径。
-          // 保留查询参数及 PDF 的 #page= 等定位信息。
-          const url = `/attachments/${relative.split("/").map(encodeURIComponent).join("/")}${href.slice(rawPath.length)}`;
-          const displayPath = relative.split("/").slice(relative.split("/").indexOf("assets") + 1).join("/");
-          let source = "";
-          let markup = "";
-          if (kind === "text") {
-            source = fs.readFileSync(file, "utf8");
-            markup = highlighter.codeToHtml(source, {
-              lang: languages[ext] ?? "text",
-              themes: { light: "github-light", dark: "github-dark" }
-            });
-          }
+          const directory = fs.statSync(file).isDirectory();
+          if (!directory && !fs.statSync(file).isFile()) throw new Error(`无效的附件：${href}`);
+          // 目录引用生成文件树而不是误报“附件不存在”；空目录也可正常打开。
+          const attachment = directory ? {
+            kind: "directory", path: relative.split("/").slice(relative.split("/").indexOf("assets") + 1).join("/"),
+            // 下载目标绑定原始引用目录，不随右侧所选文件改变。
+            url: createDirectoryArchive(file, path.resolve(root, "../public/attachment-archives")), size: "0", source: "", markup: ""
+          } : readFile(file, href.slice(rawPath.length));
+          const tree = directory ? ` tree="${encode(JSON.stringify(readDirectory(file)))}"` : "";
           // 属性编码避免源码中的 HTML、引号和 Vue 插值参与模板编译。
-          const opening = `<SourcePreview path="${encode(displayPath)}" url="${encode(url)}" kind="${kind}" size="${fs.statSync(file).size}" source="${encode(source)}" markup="${encode(markup)}">`;
+          const opening = `<SourcePreview path="${encode(attachment.path)}" url="${encode(attachment.url)}" kind="${attachment.kind}" size="${attachment.size}" source="${encode(attachment.source)}" markup="${encode(attachment.markup)}"${tree}>`;
           if (token.type === "image") {
             const alt = markdown.utils.escapeHtml(token.content);
             token.type = "html_inline";
-            token.content = `${opening}<img src="${markdown.utils.escapeHtml(url)}" alt="${alt}" data-no-preview></SourcePreview>`;
+            token.content = `${opening}<img src="${markdown.utils.escapeHtml(attachment.url)}" alt="${alt}" data-no-preview></SourcePreview>`;
             continue;
           }
           token.type = "html_inline";

@@ -56,6 +56,7 @@ const config = async (): Promise<UserConfig<ThemeConfig>> => {
     second: "2-digit",
     hourCycle: "h23",
   }).format(new Date());
+  // 菜单读取 copy:md 在复制完成后发布的快照，避免热更新读到重建中的 src。
   const dev = await menuMicroTools();
   const learn = await menuLearn();
   const project = menuProject();

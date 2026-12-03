@@ -78,6 +78,8 @@ fs.copyFileSync(
 // assets 全部作为静态附件发布（包含 .agents 等隐藏子目录）。
 // 与 src 保留同一相对结构，预览、下载和媒体播放共用稳定 URL。
 // 每次重建先清理，避免已删除的附件继续被发布。
+// 目录 ZIP 由预览插件按引用生成；重建前清理旧版本归档。
+fs.rmSync(path.join(projectRoot, "public/attachment-archives"), { recursive: true, force: true });
 const attachmentsRoot = path.join(projectRoot, "public/attachments");
 fs.rmSync(attachmentsRoot, { recursive: true, force: true });
 function copyAttachments(directory) {
@@ -94,3 +96,7 @@ function copyAttachments(directory) {
   }
 }
 copyAttachments(path.join(projectRoot, "src"));
+
+// 最后更新菜单快照：开发服务只会读取完整目录，并在此文件更新后重载配置。
+const { writeDirectorySnapshot } = await import("../.vitepress/menu/directory-snapshot.ts");
+await writeDirectorySnapshot();

@@ -14,3 +14,9 @@ pnpm-lock.yaml
 
 # 由 copy:md 生成的统一预览附件。
 /public/attachments/**
+
+# 目录附件在构建时生成的 ZIP 下载包。
+/public/attachment-archives/**
+
+# 文档复制完成后原子生成的菜单快照。
+/.vitepress/generated/

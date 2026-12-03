@@ -67,7 +67,7 @@ export default async function createDirectoryMenu({
   text
 }: IDirectoryMenuOptions): Promise<IMenuRules | undefined> {
   // sourceDir 是本地文件系统路径，用来读取真实目录。
-  const sourceDir = path.resolve(__dirname, "../..", root);
+  const sourceDir = path.resolve(import.meta.dirname, "../..", root);
 
   // root 是仓库内的文件路径；src 已配置为 VitePress 的内容根目录，
   // 因此生成访问地址时需要移除开头的 src/。
@@ -102,7 +102,8 @@ export default async function createDirectoryMenu({
       }
 
       // 图片、JSON、锁文件等非目录内容不应该出现在文档菜单里。
-      if (!entry.isDirectory()) {
+      // 附件目录只通过弹层浏览，不应生成文章菜单。
+      if (!entry.isDirectory() || entry.name === "assets" || entry.name.startsWith(".")) {
         return undefined;
       }
 

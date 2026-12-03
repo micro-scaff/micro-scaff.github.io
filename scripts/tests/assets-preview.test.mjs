@@ -4,6 +4,9 @@ import path from 'node:path';
 import { test, after } from 'node:test';
 import { createMarkdownRenderer } from 'vitepress';
 import { createSourcePreviewPlugin } from '../../.vitepress/markdown/source-preview.ts';
+import { defaultFile, flattenFiles } from '../../.vitepress/theme/attachment-tree.ts';
+import { createDirectoryArchive } from '../../.vitepress/markdown/directory-archive.ts';
+import { inflateRawSync } from 'node:zlib';
 
 // 临时资料只写入生成目录；不会修改 packages 中的原始文档或附件。
 const root = path.resolve('src');
@@ -25,7 +28,15 @@ const samples = {
   'archive.zip': 'binary fixture'
 };
 for (const [name, value] of Object.entries(samples)) fs.writeFileSync(path.join(assets, name), value);
-after(() => fs.rmSync(fixture, { recursive: true, force: true }));
+const archivesRoot = path.resolve('public/attachment-archives');
+const existingArchives = new Set(fs.existsSync(archivesRoot) ? fs.readdirSync(archivesRoot) : []);
+after(() => {
+  fs.rmSync(fixture, { recursive: true, force: true });
+  // 仅清理测试生成的压缩包，保留站点构建已有的下载文件。
+  if (fs.existsSync(archivesRoot)) for (const name of fs.readdirSync(archivesRoot)) {
+    if (!existingArchives.has(name)) fs.rmSync(path.join(archivesRoot, name));
+  }
+});
 const plugin = await createSourcePreviewPlugin();
 const markdown = await createMarkdownRenderer(root, { config: md => md.use(plugin) });
 const render = (value, file = 'index.md') => markdown.renderAsync(value, {
@@ -82,4 +93,96 @@ test('现有附件与发布附件逐字节一致', () => {
   const relative = 'learn/assets/.agents/skills/manage-git/SKILL.md';
   assert.deepEqual(fs.readFileSync(path.join(root, relative)), fs.readFileSync(path.join('public/attachments', relative)));
   assert.deepEqual(fs.readFileSync(path.join(root, relative)), fs.readFileSync(path.join('.vitepress/dist/attachments', relative)));
+});
+
+// 覆盖此前触发服务器错误的中文目录引用，并核对树内源码与默认选择。
+test('中文目录引用生成嵌套文件树，默认打开直属 README', async () => {
+  const directory = path.join(assets, '你好MCP');
+  fs.mkdirSync(path.join(directory, '.codex'), { recursive: true });
+  fs.mkdirSync(path.join(directory, 'empty'));
+  fs.mkdirSync(path.join(directory, 'node_modules'));
+  fs.mkdirSync(path.join(directory, '.git'));
+  fs.writeFileSync(path.join(directory, 'README.md'), '# 运行说明\n');
+  fs.writeFileSync(path.join(directory, 'main.ts'), 'console.log("你好");');
+  fs.writeFileSync(path.join(directory, '.codex/config.toml'), 'name = "demo"');
+  fs.writeFileSync(path.join(directory, 'node_modules/ignored.js'), 'ignored');
+  fs.writeFileSync(path.join(directory, '.git/config'), 'ignored');
+  fs.symlinkSync(path.join(assets, 'main.toml'), path.join(directory, 'linked.toml'));
+  for (const href of ['./assets/你好MCP/', './assets/%E4%BD%A0%E5%A5%BDMCP/', './assets/你好MCP']) {
+    const html = await render(`[demo](${href})`);
+    assert.match(html, /kind="directory"/);
+    const download = decodeURIComponent(html.match(/ url="([^"]*)"/)[1]);
+    assert.match(download, /^\/attachment-archives\/[a-f0-9]+\.zip$/);
+    assert.ok(fs.existsSync(path.resolve('public', `.${download}`)));
+    const nodes = JSON.parse(decodeURIComponent(html.match(/ tree="([^"]*)"/)[1]));
+    const files = flattenFiles(nodes);
+    assert.equal(files.length, 3);
+    assert.equal(defaultFile(nodes).path, '你好MCP/README.md');
+    assert.equal(files.find(file => file.path.endsWith('main.ts')).source, 'console.log("你好");');
+    assert.equal(files.find(file => file.path.endsWith('config.toml')).source, 'name = "demo"');
+    assert.ok(nodes.some(node => node.path.endsWith('/empty') && node.children.length === 0));
+    for (const file of files) {
+      assert.match(file.markup, /--shiki-dark/);
+      assert.ok(!file.path.startsWith('assets/'));
+      assert.ok(!file.url.includes('%25'));
+    }
+  }
+});
+
+test('空目录不再报附件不存在，无 README 时选择文本文件', async () => {
+  fs.mkdirSync(path.join(assets, 'empty'));
+  const empty = await render('[空目录](assets/empty/)');
+  const emptyNodes = JSON.parse(decodeURIComponent(empty.match(/ tree="([^"]*)"/)[1]));
+  assert.deepEqual(emptyNodes, []);
+  assert.equal(defaultFile(emptyNodes), undefined);
+  const html = await render('[目录](assets/.agents/)');
+  const nodes = JSON.parse(decodeURIComponent(html.match(/ tree="([^"]*)"/)[1]));
+  assert.equal(defaultFile(nodes).path, '.agents/SKILL.md');
+});
+
+// 独立读取 ZIP 的本地文件头并解压，比只检查扩展名更能验证下载内容。
+function unzipLocalEntries(buffer) {
+  const entries = new Map();
+  let offset = 0;
+  while (buffer.readUInt32LE(offset) === 0x04034b50) {
+    assert.equal(buffer.readUInt16LE(offset + 6) & 0x800, 0x800);
+    const compressedSize = buffer.readUInt32LE(offset + 18);
+    const nameLength = buffer.readUInt16LE(offset + 26);
+    const extraLength = buffer.readUInt16LE(offset + 28);
+    const name = buffer.subarray(offset + 30, offset + 30 + nameLength).toString('utf8');
+    const start = offset + 30 + nameLength + extraLength;
+    entries.set(name, inflateRawSync(buffer.subarray(start, start + compressedSize)));
+    offset = start + compressedSize;
+  }
+  assert.equal(buffer.readUInt32LE(offset), 0x02014b50);
+  assert.equal(buffer.readUInt32LE(buffer.length - 22), 0x06054b50);
+  return entries;
+}
+
+test('目录 ZIP 包含完整层级、隐藏文件、空目录和二进制内容', () => {
+  const directory = path.join(assets, '下载示例');
+  fs.mkdirSync(path.join(directory, '.hidden/empty'), { recursive: true });
+  fs.writeFileSync(path.join(directory, '.hidden/config.txt'), '隐藏文件');
+  fs.writeFileSync(path.join(directory, 'binary.bin'), Buffer.from([0, 255, 128, 42]));
+  fs.symlinkSync(path.join(assets, 'main.toml'), path.join(directory, 'link.toml'));
+  const url = createDirectoryArchive(directory, archivesRoot);
+  const archive = fs.readFileSync(path.resolve('public', `.${url}`));
+  const entries = unzipLocalEntries(archive);
+  assert.ok(entries.has('下载示例/'));
+  assert.ok(entries.has('下载示例/.hidden/empty/'));
+  assert.equal(entries.get('下载示例/.hidden/config.txt').toString(), '隐藏文件');
+  assert.deepEqual(entries.get('下载示例/binary.bin'), Buffer.from([0, 255, 128, 42]));
+  assert.ok(!entries.has('下载示例/link.toml'));
+  assert.equal(createDirectoryArchive(directory, archivesRoot), url);
+  fs.writeFileSync(path.join(directory, 'binary.bin'), '更新');
+  assert.notEqual(createDirectoryArchive(directory, archivesRoot), url);
+});
+
+test('真实目录下载包已进入构建产物并可解压', () => {
+  const source = path.resolve('src/learn/assets/你好MCP');
+  const url = createDirectoryArchive(source, archivesRoot);
+  const published = fs.readFileSync(path.resolve('.vitepress/dist', `.${url}`));
+  const entries = unzipLocalEntries(published);
+  assert.deepEqual(entries.get('你好MCP/README.md'), fs.readFileSync(path.join(source, 'README.md')));
+  assert.deepEqual(entries.get('你好MCP/main.ts'), fs.readFileSync(path.join(source, 'main.ts')));
 });
