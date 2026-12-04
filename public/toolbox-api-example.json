@@ -1,0 +1,8 @@
+{
+  "success": true,
+  "message": "接口调用示例",
+  "data": {
+    "name": "Micro Scaff",
+    "version": 1
+  }
+}

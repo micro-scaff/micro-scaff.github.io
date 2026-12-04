@@ -11,7 +11,7 @@ const tabs: { id: CommonToolId; label: string }[] = [
   { id: 'dns', label: 'DNS 查询' },
   { id: 'text', label: '文本处理' }
 ];
-// 父级负责 URL 状态，本组件保留三个工作区实例；恢复标签不会触发联网查询。
+// 父级负责 URL 状态，本组件保留各工作区实例；恢复标签不会自动发起网络请求。
 const active = ref<CommonToolId>(props.subtool || 'ip');
 watch(() => props.subtool, id => { if (id) active.value = id; });
 function choose(id: CommonToolId) {
@@ -50,8 +50,8 @@ function choose(id: CommonToolId) {
 .common-local-note svg { flex: none; color: var(--vp-c-brand-1); margin-top: 2px; }
 @media (max-width: 640px) {
   .common-tools { gap: 16px; }
-  .common-tabs { justify-self: stretch; width: 100%; flex-wrap: wrap; }
-  .common-tabs button { min-width: max-content; flex: 1 1 0; padding-inline: 8px; }
+  .common-tabs { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); justify-self: stretch; width: 100%; }
+  .common-tabs button { min-width: 0; padding-inline: 8px; }
 }
 @media (prefers-reduced-motion: reduce) { .common-tabs button { transition: none; } }
 </style>

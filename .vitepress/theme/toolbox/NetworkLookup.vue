@@ -4,12 +4,13 @@
  * 仅表单提交时联网；每次请求分配编号，取消后旧请求的异步回调不能覆盖当前状态。
  */
 import { computed, onBeforeUnmount, ref } from 'vue';
+import UiSelect from '../UiSelect.vue';
 import {
-  IP_SOURCE, DNS_SOURCES, DNS_TYPES,
-  buildIpLookupUrl, buildDnsLookupUrl, fetchLookupJson, parseIpLookup, parseDnsLookup
+  IP_SOURCES, DNS_SOURCES, DNS_TYPES,
+  normalizePublicIp, normalizeDnsName, lookupIp, lookupDns, parseIpLookup, parseDnsLookup
 } from './network-lookup.mjs';
 
-type DnsSource = keyof typeof DNS_SOURCES;
+type QuerySource = 'auto' | keyof typeof IP_SOURCES | keyof typeof DNS_SOURCES;
 const props = defineProps<{ kind: 'ip' | 'dns' }>();
 const emit = defineEmits<{ copy: [value: string] }>();
 const isIp = computed(() => props.kind === 'ip');
@@ -17,8 +18,17 @@ const hintId = computed(() => `network-${props.kind}-hint`);
 const errorId = computed(() => `network-${props.kind}-error`);
 const input = ref('');
 const type = ref('A');
-const source = ref<DnsSource>('google');
-const provider = computed(() => isIp.value ? IP_SOURCE : DNS_SOURCES[source.value]);
+const source = ref<QuerySource>('auto');
+const sources = computed(() => Object.entries(isIp.value ? IP_SOURCES : DNS_SOURCES));
+const recordTypeOptions = DNS_TYPES.map(value => ({ value, label: value }));
+const providerOptions = computed(() => [
+  { value: 'auto', label: '自动选择' },
+  ...sources.value.map(([value, resolver]) => ({ value, label: resolver.name }))
+]);
+const providerLabel = computed(() => isIp.value ? 'IP 服务' : 'DNS 服务');
+const providerId = computed(() => `network-${props.kind}-source`);
+const selectedProviders = computed(() => source.value === 'auto' ? sources.value : sources.value.filter(([key]) => key === source.value));
+const requestProgress = ref('');
 const busy = ref(false);
 const error = ref('');
 const inputError = ref(false);
@@ -56,6 +66,7 @@ function clearResult() {
   dnsResult.value = null;
   query.value = '';
   queryProvider.value = '';
+  requestProgress.value = '';
 }
 function sample() {
   clearResult();
@@ -74,42 +85,59 @@ function inputChanged() {
 async function run(currentIp = false) {
   if (busy.value) return;
   clearResult();
-  let url: string;
-  const dnsSource = source.value;
+  let address: string;
+  const querySource = source.value;
   try {
     if (isIp.value && !currentIp && !input.value.trim()) throw new Error('请输入公网 IP 地址，或使用“查询我的 IP”。');
-    url = isIp.value
-      ? buildIpLookupUrl(currentIp ? '' : input.value)
-      : buildDnsLookupUrl(input.value, type.value, dnsSource);
+    // 本地校验通过后才进入加载状态；自动选择也仅发送同一个合法地址或域名。
+    address = isIp.value
+      ? (currentIp ? '' : normalizePublicIp(input.value))
+      : normalizeDnsName(input.value);
   } catch (err) {
     inputError.value = true;
     error.value = err instanceof Error ? err.message : '请检查输入。';
     return;
   }
   query.value = isIp.value ? (currentIp ? '当前公网 IP' : input.value.trim()) : `${input.value.trim()} · ${type.value}`;
-  queryProvider.value = provider.value.name;
   const id = ++requestId;
   const requestController = new AbortController();
   controller = requestController;
   busy.value = true;
   try {
-    const data = await fetchLookupJson(url, {
+    // 每次切换只尝试界面已列出的服务，取消后旧请求不得更新进度或结果。
+    const options = {
       signal: requestController.signal,
-      accept: isIp.value ? 'application/json' : DNS_SOURCES[dnsSource].accept
-    });
-    if (id !== requestId) return;
+      onAttempt: ({ name, index, total }: { name: string; index: number; total: number }) => {
+        if (id !== requestId) return;
+        queryProvider.value = name;
+        requestProgress.value = `正在查询 ${name}${total > 1 ? `（${index}/${total}）` : ''}`;
+      }
+    };
     if (isIp.value) {
-      ipResult.value = parseIpLookup(data);
+      const response = await lookupIp(address, querySource, options);
+      if (id !== requestId) return;
+      ipResult.value = response.result;
+      queryProvider.value = response.provider;
       if (currentIp) input.value = ipResult.value.ip;
-    } else dnsResult.value = parseDnsLookup(data);
-    feedback.value = isIp.value ? 'IP 查询完成。' : `DNS 查询完成，返回 ${dnsResult.value?.records.length || 0} 条记录。`;
+      feedback.value = `IP 查询完成，数据来源：${response.provider}。`;
+    } else {
+      const response = await lookupDns(address, type.value, querySource, options);
+      if (id !== requestId) return;
+      dnsResult.value = response.result;
+      queryProvider.value = response.provider;
+      feedback.value = response.result.status === 0 || response.result.status === 3
+        ? `DNS 查询完成，返回 ${response.result.records.length} 条记录，数据来源：${response.provider}。`
+        : `${response.provider} 返回 ${response.result.statusName}（${response.result.status}）。`;
+    }
   } catch (err) {
     if (id !== requestId) return;
+    queryProvider.value = querySource === 'auto' ? '自动选择' : queryProvider.value;
     error.value = err instanceof Error ? err.message : '查询失败，请稍后重试。';
   } finally {
     if (id === requestId) {
       busy.value = false;
       controller = undefined;
+      requestProgress.value = '';
     }
   }
 }
@@ -119,6 +147,7 @@ function cancel() {
   controller?.abort();
   controller = undefined;
   busy.value = false;
+  requestProgress.value = '';
   feedback.value = '已取消查询。';
 }
 function copyIp() {
@@ -143,32 +172,32 @@ onBeforeUnmount(() => {
       <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 11v5m0-8h.01"/></svg>
       <div>
         <strong>按需联网查询</strong>
-        <p v-if="isIp">点击查询才会向 {{ provider.name }} 发送请求，服务方会收到您的公网 IP 及指定查询的 IP。结果仅提供近似归属信息，受服务频率限制。</p>
+        <p v-if="isIp">点击查询才会向所选服务发送请求，服务方会收到您的公网 IP 及指定查询的 IP。结果仅提供近似归属信息。</p>
         <p v-else>点击查询才会向所选 DNS 服务发送域名及记录类型，服务方会收到您的公网 IP。请勿输入内部或敏感域名。</p>
-        <a :href="provider.documentation" target="_blank" rel="noopener noreferrer">数据来源：{{ provider.name }}<span class="network-new-window">（新窗口）</span></a>
+        <p v-if="source === 'auto'">自动选择将按下列顺序尝试服务，成功后立即停止；也可以手动指定服务。免费服务可能受网络及频率限制。</p>
+        <div class="network-provider-links">
+          <span>{{ source === 'auto' ? '尝试顺序：' : '数据来源：' }}</span>
+          <a v-for="([key, provider], index) in selectedProviders" :key="key" :href="provider.documentation" target="_blank" rel="noopener noreferrer"><span v-if="source === 'auto'">{{ index + 1 }}. </span>{{ provider.name }}<span class="network-new-window">（新窗口）</span></a>
+        </div>
       </div>
     </div>
 
     <form class="network-form" @submit.prevent="run()">
-      <div class="network-form-grid" :class="{ 'network-dns-form': !isIp }">
+      <div class="network-form-grid" :class="isIp ? 'network-ip-form' : 'network-dns-form'">
         <label class="network-field">
           <span>{{ isIp ? '公网 IP 地址' : '域名' }}</span>
           <input v-model="input" type="text" class="network-input" :placeholder="isIp ? '例如 8.8.8.8 或 IPv6 地址' : '例如 example.com'" :maxlength="isIp ? 64 : 253" spellcheck="false" autocapitalize="off" autocomplete="off" :aria-invalid="inputError" :aria-describedby="inputError ? errorId : hintId" :disabled="busy" @input="inputChanged"/>
         </label>
         <template v-if="!isIp">
-          <label class="network-field">
-            <span>记录类型</span>
-            <select v-model="type" class="network-input network-select" :disabled="busy" @change="inputChanged">
-              <option v-for="recordType in DNS_TYPES" :key="recordType" :value="recordType">{{ recordType }}</option>
-            </select>
-          </label>
-          <label class="network-field">
-            <span>DNS 服务</span>
-            <select v-model="source" class="network-input network-select" :disabled="busy" @change="inputChanged">
-              <option v-for="(resolver, key) in DNS_SOURCES" :key="key" :value="key">{{ resolver.name }}</option>
-            </select>
-          </label>
+          <div class="network-field">
+            <label for="network-dns-type">记录类型</label>
+            <UiSelect id="network-dns-type" v-model="type" :options="recordTypeOptions" label="记录类型" :disabled="busy" @change="inputChanged" />
+          </div>
         </template>
+        <div class="network-field">
+          <label :for="providerId">{{ providerLabel }}</label>
+          <UiSelect :id="providerId" v-model="source" :options="providerOptions" :label="providerLabel" :disabled="busy" @change="inputChanged" />
+        </div>
       </div>
       <p :id="hintId" class="network-hint">{{ isIp ? '支持 IPv4 和 IPv6。内网、回环与保留地址无法查询外部归属。' : '支持 A、AAAA、CNAME、MX、TXT、NS 等记录。只查询公共 DNS，不访问该网址。' }}</p>
       <div class="network-actions">
@@ -224,7 +253,7 @@ onBeforeUnmount(() => {
       <div v-else class="network-empty" :role="busy ? 'status' : undefined">
         <svg v-if="isIp" width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3a15 15 0 0 1 0 18 15 15 0 0 1 0-18Z"/></svg>
         <svg v-else width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="6" rx="2"/><rect x="3" y="14" width="18" height="6" rx="2"/><path d="M7 7h.01M7 17h.01M11 7h6m-6 10h6"/></svg>
-        <strong>{{ busy ? '正在等待服务响应' : error ? '暂无可用结果' : '等待查询' }}</strong>
+        <strong>{{ busy ? requestProgress || '正在等待服务响应' : error ? '暂无可用结果' : '等待查询' }}</strong>
         <span>{{ busy ? '您可以取消查询，超时后将自动停止。' : isIp ? '查询后会显示公网 IP 及近似归属信息。' : '查询后会显示所选类型的 DNS 应答记录。' }}</span>
       </div>
       <p v-if="ipResult" class="network-hint">归属信息依赖第三方 IP 数据库，不代表精确物理位置。</p>
@@ -240,14 +269,15 @@ onBeforeUnmount(() => {
 .network-disclosure strong { display: block; color: var(--vp-c-text-1); font-size: 14px; line-height: var(--ms-form-line-height, 20px); font-weight: 650; }
 .network-disclosure p { margin: 4px 0; font-size: 13px; line-height: 1.65; color: var(--vp-c-text-2); }
 .network-disclosure a { font-size: 13px; line-height: 1.65; color: var(--vp-c-brand-1); text-decoration: underline; text-underline-offset: 2px; }
+.network-provider-links { display: flex; align-items: baseline; flex-wrap: wrap; gap: 4px 8px; font-size: 13px; line-height: 1.65; color: var(--vp-c-text-2); }
 .network-new-window { font-size: 12px; }
 .network-form { display: grid; gap: 12px; min-width: 0; }
 .network-form-grid { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; }
+.network-ip-form { grid-template-columns: minmax(0, 2fr) minmax(200px, 1fr); }
 .network-dns-form { grid-template-columns: minmax(0, 2fr) minmax(112px, .7fr) minmax(200px, 1fr); }
 .network-field { display: grid; gap: 8px; min-width: 0; font-size: 14px; font-weight: 600; color: var(--vp-c-text-1); }
 .network-input { width: 100%; min-width: 0; min-height: var(--ms-form-height, 44px); border: 1px solid var(--tool-border); border-radius: var(--ms-form-radius, 8px); background-color: var(--tool-surface); color: var(--vp-c-text-1); font: 400 14px/var(--ms-form-line-height, 20px) var(--vp-font-family-mono); box-sizing: border-box; }
 input.network-input { padding: 8px var(--ms-form-padding, 12px); }
-.network-select { font-family: inherit; }
 .network-input::placeholder { color: var(--vp-c-text-2); opacity: .8; }
 .network-input[aria-invalid='true'] { border-color: var(--vp-c-danger-1); }
 .network-input:disabled { opacity: .7; cursor: not-allowed; }
@@ -259,7 +289,7 @@ input.network-input { padding: 8px var(--ms-form-padding, 12px); }
 .network-btn.primary:hover:not(:disabled) { color: var(--vp-button-brand-hover-text); background: var(--vp-button-brand-hover-bg); border-color: transparent; }
 .network-btn.ghost { color: var(--vp-c-text-2); background: transparent; border-color: transparent; }
 .network-btn:disabled { opacity: .5; cursor: not-allowed; }
-.network-workspace :is(input,select,button,a):focus-visible { outline: 2px solid var(--vp-c-brand-1); outline-offset: 2px; }
+.network-workspace :is(input,button,a):focus-visible { outline: 2px solid var(--vp-c-brand-1); outline-offset: 2px; }
 .network-hint, .network-feedback { font-size: 13px; line-height: 1.65; color: var(--vp-c-text-2); overflow-wrap: anywhere; }
 .network-feedback { color: var(--vp-c-brand-1); }
 .network-error { padding: 10px 12px; border-radius: 8px; background: var(--vp-c-danger-soft); color: var(--vp-c-danger-1); font-size: 13px; line-height: 1.65; overflow-wrap: anywhere; }
@@ -299,7 +329,7 @@ input.network-input { padding: 8px var(--ms-form-padding, 12px); }
   .network-workspace { gap: 16px; }
   .network-results, .network-disclosure { padding: 12px; }
   .network-spacer { display: none; }
-  .network-ip-grid, .network-dns-form { grid-template-columns: minmax(0,1fr); }
+  .network-ip-grid, .network-ip-form, .network-dns-form { grid-template-columns: minmax(0,1fr); }
 }
 @media (max-width: 640px), (pointer: coarse) { .network-result-heading .network-btn { min-height: var(--ms-form-height, 44px); } }
 @media (prefers-reduced-motion: reduce) { .network-btn { transition: none; } }

@@ -3,15 +3,18 @@ import assert from 'node:assert/strict';
 import { readToolRoute, writeToolRoute } from '../../.vitepress/theme/toolbox/tool-route.mjs';
 
 test('工具标签地址可恢复主标签和子标签，非法值回退且互不串用', () => {
+  assert.deepEqual(readToolRoute('https://example.com/?tool=common&subtool=api'), { tool: 'api', subtool: null });
+  assert.deepEqual(readToolRoute('https://example.com/?tool=api'), { tool: 'api', subtool: null });
   assert.deepEqual(readToolRoute('https://example.com/?tool=common&subtool=text'), { tool: 'common', subtool: 'text' });
   assert.deepEqual(readToolRoute('https://example.com/?tool=encoding&subtool=url'), { tool: 'encoding', subtool: 'url' });
   assert.deepEqual(readToolRoute('https://example.com/?tool=invalid&subtool=text'), { tool: 'json', subtool: null });
   assert.deepEqual(readToolRoute('https://example.com/?tool=common&subtool=url'), { tool: 'common', subtool: 'ip' });
-  for (const tool of ['json', 'diff', 'date', 'color', 'encoding', 'regex', 'markdown', 'common']) {
+  for (const tool of ['json', 'diff', 'date', 'color', 'encoding', 'regex', 'markdown', 'common', 'api']) {
     assert.equal(readToolRoute(new URL(writeToolRoute('https://example.com/developer-tools/', tool), 'https://example.com')).tool, tool);
   }
 });
 test('切换标签保留无关参数和锚点，并移除不适用的子标签', () => {
   assert.equal(writeToolRoute('https://example.com/base/developer-tools/?q=hello&tool=common&subtool=text#part', 'markdown'), '/base/developer-tools/?q=hello&tool=markdown#part');
+  assert.equal(writeToolRoute('https://example.com/?tool=common&subtool=api#section', 'api'), '/?tool=api#section');
   assert.equal(writeToolRoute('https://example.com/?tool=json&tool=date', 'encoding', 'url'), '/?tool=encoding&subtool=url');
 });

@@ -1,9 +1,11 @@
 <script setup lang="ts">
-import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue';
+import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue';
 import MarkdownWorkspace from './toolbox/MarkdownWorkspace.vue';
 import DiffWorkspace from './toolbox/DiffWorkspace.vue';
 import UrlQueryWorkspace from './toolbox/UrlQueryWorkspace.vue';
 import CommonTools from './toolbox/CommonTools.vue';
+import HttpApiWorkspace from './toolbox/HttpApiWorkspace.vue';
+import UiSelect from './UiSelect.vue';
 import { readToolRoute, writeToolRoute } from './toolbox/tool-route.mjs';
 import {
   MAX_TEXT_LENGTH, MAX_ENCODED_TEXT_LENGTH,
@@ -12,7 +14,7 @@ import {
 } from './toolbox/utilities.mjs';
 import { MAX_REGEX_PATTERN, MAX_REGEX_TEXT, MAX_REGEX_RESULTS, highlightRegex } from './toolbox/regex.mjs';
 
-type ToolId = 'json' | 'date' | 'color' | 'encoding' | 'regex' | 'markdown' | 'diff' | 'common';
+type ToolId = 'json' | 'date' | 'color' | 'encoding' | 'regex' | 'markdown' | 'diff' | 'common' | 'api';
 type Notice = { kind: 'success' | 'error'; text: string };
 type RegexMatch = { text: string; index: number; length: number; groups: (string | null)[]; captureCount: number };
 const tools: { id: ToolId; name: string; description: string; icon: string }[] = [
@@ -23,7 +25,8 @@ const tools: { id: ToolId; name: string; description: string; icon: string }[] =
   { id: 'encoding', name: '编码与 URL', description: '编解码、URL 参数解析与编辑', icon: 'm8 6-5 6 5 6m8-12 5 6-5 6m-2-14-4 16' },
   { id: 'regex', name: '正则测试', description: '匹配位置、捕获组及标志位', icon: 'M3 3v18h18M7 11h.01M15 4v12m-5-9 10 6m0-6-10 6' },
   { id: 'markdown', name: 'Markdown 预览', description: '本地记事、实时预览与文件导出', icon: 'M3 6h18v12H3V6Zm3 9V9l3 3 3-3v6m4-5v5m-2-2 2 2 2-2' },
-  { id: 'common', name: '常用工具集', description: 'IP 查询、DNS 查询与文本处理', icon: 'M3 7h18v13H3zM8 7V4h8v3M3 12h18M10 11v3h4v-3' }
+  { id: 'common', name: '常用工具集', description: 'IP 查询、DNS 查询与文本处理', icon: 'M3 7h18v13H3zM8 7V4h8v3M3 12h18M10 11v3h4v-3' },
+  { id: 'api', name: '接口请求', description: 'HTTP 请求调试与响应查看', icon: 'M3 7h17m-4-4 4 4-4 4M21 17H4m4-4-4 4 4 4' }
 ];
 // 服务端和首次客户端渲染统一使用默认标签，挂载后再恢复地址状态，避免水合不一致。
 const active = ref<ToolId>('json');
@@ -32,14 +35,19 @@ const markdownVisited = ref(false);
 const diffVisited = ref(false);
 const urlVisited = ref(false);
 const commonVisited = ref(false);
+const apiVisited = ref(false);
 const currentTool = computed(() => tools.find(tool => tool.id === active.value)!);
 const canFullscreen = computed(() => ['json', 'markdown', 'diff', 'common'].includes(active.value));
 const panel = ref<HTMLElement | null>(null);
 const nativeFullscreen = ref(false);
 const viewportFullscreen = ref(false);
+const pageFullscreen = ref(false);
 const fullscreenPending = ref(false);
-const fullscreen = computed(() => nativeFullscreen.value || viewportFullscreen.value);
-let savedOverflow: { root: string; body: string } | undefined;
+const fullscreenMenuOpen = ref(false);
+const fullscreenMenu = ref<HTMLElement | null>(null);
+const fullscreenButton = ref<HTMLButtonElement | null>(null);
+const fullscreen = computed(() => nativeFullscreen.value || viewportFullscreen.value || pageFullscreen.value);
+let savedOverflow: { root: string; body: string; x: number; y: number } | undefined;
 let mounted = false;
 const notice = ref<Notice | null>(null);
 const clipboardNotice = ref<Notice | null>(null);
@@ -52,27 +60,46 @@ function syncFullscreen() {
   nativeFullscreen.value = !!panel.value && document.fullscreenElement === panel.value;
 }
 
-// 部分移动浏览器不支持元素全屏，使用固定定位模拟全屏。
-// 仅调整容器，不销毁编辑器，从而保留草稿、选区和滚动状态。
-function enterViewportFullscreen() {
-  if (!mounted || !canFullscreen.value || viewportFullscreen.value) return;
-  savedOverflow = { root: document.documentElement.style.overflow, body: document.body.style.overflow };
+// 页面铺满与浏览器不支持原生全屏时的回退模式均锁定背景滚动。
+// 保存原始内联样式和滚动位置；仅移动同一工具容器，不重建编辑器。
+function enterLayoutFullscreen(mode: 'page' | 'viewport') {
+  if (!mounted || !canFullscreen.value || fullscreen.value) return;
+  savedOverflow = {
+    root: document.documentElement.style.overflow,
+    body: document.body.style.overflow,
+    x: window.scrollX,
+    y: window.scrollY
+  };
   document.documentElement.style.overflow = 'hidden';
   document.body.style.overflow = 'hidden';
-  viewportFullscreen.value = true;
+  if (mode === 'page') {
+    // 窄屏网站导航原本会随页面滚动；页面全屏期间固定在顶部。
+    document.documentElement.classList.add('ms-toolbox-page-fullscreen');
+    pageFullscreen.value = true;
+  } else {
+    viewportFullscreen.value = true;
+  }
 }
 
-function exitViewportFullscreen() {
+function exitLayoutFullscreen(restorePosition = true) {
+  const previous = savedOverflow;
+  pageFullscreen.value = false;
   viewportFullscreen.value = false;
-  if (savedOverflow) {
-    document.documentElement.style.overflow = savedOverflow.root;
-    document.body.style.overflow = savedOverflow.body;
+  document.documentElement.classList.remove('ms-toolbox-page-fullscreen');
+  if (previous) {
+    document.documentElement.style.overflow = previous.root;
+    document.body.style.overflow = previous.body;
     savedOverflow = undefined;
+    // 等面板回归普通文档流后再恢复滚动位置，防止退出后跳到页面顶端。
+    if (restorePosition) void nextTick(() => {
+      if (mounted && !fullscreen.value) window.scrollTo(previous.x, previous.y);
+    });
   }
 }
 
 async function exitFullscreen() {
-  if (viewportFullscreen.value) exitViewportFullscreen();
+  fullscreenMenuOpen.value = false;
+  if (viewportFullscreen.value || pageFullscreen.value) exitLayoutFullscreen();
   if (panel.value && document.fullscreenElement === panel.value) {
     try { await document.exitFullscreen(); }
     catch { if (mounted) show('error', '无法退出全屏，请按 Esc 键退出。'); }
@@ -80,35 +107,66 @@ async function exitFullscreen() {
   syncFullscreen();
 }
 
-async function toggleFullscreen() {
-  if (!panel.value || !canFullscreen.value || fullscreenPending.value) return;
+function toggleFullscreenMenu() {
+  if (fullscreenPending.value) return;
+  if (fullscreen.value) { void exitFullscreen(); return; }
+  fullscreenMenuOpen.value = !fullscreenMenuOpen.value;
+}
+
+async function chooseFullscreen(mode: 'page' | 'browser') {
+  if (!panel.value || !canFullscreen.value || fullscreenPending.value || fullscreen.value) return;
+  fullscreenMenuOpen.value = false;
+  const requestedTool = active.value;
+  if (mode === 'page') {
+    enterLayoutFullscreen('page');
+    void nextTick(() => fullscreenButton.value?.focus({ preventScroll: true }));
+    return;
+  }
   fullscreenPending.value = true;
   try {
-    if (fullscreen.value) {
-      await exitFullscreen();
-      return;
-    }
+    // 浏览器全屏沿用原生元素 Fullscreen API，也保留不支持该 API 时的整屏回退。
     if (document.fullscreenEnabled && typeof panel.value.requestFullscreen === 'function') {
       try {
         await panel.value.requestFullscreen();
         syncFullscreen();
+        if (!mounted || active.value !== requestedTool) {
+          if (nativeFullscreen.value) await exitFullscreen();
+          return;
+        }
         if (nativeFullscreen.value) return;
-      } catch { /* Fall back when the browser denies or does not support fullscreen. */ }
+      } catch { /* 原生全屏被拒绝时回退到铺满整个视口。 */ }
     }
-    enterViewportFullscreen();
+    if (mounted && active.value === requestedTool) enterLayoutFullscreen('viewport');
   } finally {
     fullscreenPending.value = false;
+    if (mounted && fullscreen.value) void nextTick(() => fullscreenButton.value?.focus({ preventScroll: true }));
+  }
+}
+
+// 下拉选项由用户点击或键盘打开，点击/聚焦到外部时关闭，不依赖悬停。
+function dismissFullscreenMenu(event: Event) {
+  if (fullscreenMenuOpen.value && event.target instanceof Node && !fullscreenMenu.value?.contains(event.target)) {
+    fullscreenMenuOpen.value = false;
   }
 }
 
 function onFullscreenKeydown(event: KeyboardEvent) {
-  // Native fullscreen handles Escape itself. Keep the viewport fallback
-  // dismissible and restrict Tab navigation to its visible controls.
-  if (!viewportFullscreen.value || !panel.value || event.defaultPrevented) return;
-  if (event.key === 'Escape') {
+  if (event.defaultPrevented) return;
+  if (event.key === 'Escape' && fullscreenMenuOpen.value) {
     event.preventDefault();
-    exitViewportFullscreen();
-  } else if (event.key === 'Tab') {
+    fullscreenMenuOpen.value = false;
+    fullscreenButton.value?.focus({ preventScroll: true });
+    return;
+  }
+  // 页面全屏保留顶部导航的键盘交互；仅原生全屏的整屏回退模式需要限制 Tab 焦点。
+  if ((!pageFullscreen.value && !viewportFullscreen.value) || !panel.value) return;
+  if (event.key === 'Escape') {
+    // 允许已经打开的站内搜索或模态弹窗先处理自己的 Esc。
+    if (document.querySelector('dialog[open], .VPLocalSearchBox, [role="alertdialog"]')) return;
+    event.preventDefault();
+    void exitFullscreen();
+    void nextTick(() => fullscreenButton.value?.focus({ preventScroll: true }));
+  } else if (event.key === 'Tab' && viewportFullscreen.value) {
     const controls = Array.from(panel.value.querySelectorAll<HTMLElement>(
       'button:not([disabled]), input:not([disabled]), textarea:not([disabled]), select:not([disabled]), a[href], [tabindex]'
     )).filter(el => el.tabIndex >= 0 && el.getClientRects().length > 0);
@@ -128,16 +186,21 @@ onMounted(() => {
   window.addEventListener('popstate', restoreToolRoute);
   document.addEventListener('fullscreenchange', syncFullscreen);
   document.addEventListener('keydown', onFullscreenKeydown);
+  document.addEventListener('pointerdown', dismissFullscreenMenu);
+  document.addEventListener('focusin', dismissFullscreenMenu);
 });
 onBeforeUnmount(() => {
   mounted = false;
   window.removeEventListener('popstate', restoreToolRoute);
   document.removeEventListener('fullscreenchange', syncFullscreen);
   document.removeEventListener('keydown', onFullscreenKeydown);
-  exitViewportFullscreen();
+  document.removeEventListener('pointerdown', dismissFullscreenMenu);
+  document.removeEventListener('focusin', dismissFullscreenMenu);
+  exitLayoutFullscreen(false);
   if (panel.value && document.fullscreenElement === panel.value) void document.exitFullscreen().catch(() => {});
 });
 watch(active, () => {
+  fullscreenMenuOpen.value = false;
   if (fullscreen.value) void exitFullscreen();
 });
 
@@ -167,8 +230,16 @@ function sampleJson() { clearJson(); jsonInput.value = '{"name":"Micro Scaff","t
 // 日期时间：转换方向、时间戳单位、输入时区分别指定，原始毫秒精度不受显示格式影响。
 const stampInput = ref('');
 const stampUnit = ref<'seconds' | 'milliseconds'>('milliseconds');
+const stampUnitOptions = [
+  { value: 'milliseconds', label: '毫秒（ms）' },
+  { value: 'seconds', label: '秒（s）' }
+] as const;
 const dateInput = ref('');
 const dateZone = ref<'local' | 'utc'>('local');
+const dateZoneOptions = [
+  { value: 'local', label: '浏览器本地时区' },
+  { value: 'utc', label: 'UTC 世界协调时间' }
+] as const;
 const dateResult = ref<ReturnType<typeof describeDate> | null>(null);
 const dateFields = computed(() => dateResult.value ? [
   { label: '毫秒时间戳', value: dateResult.value.milliseconds },
@@ -297,6 +368,7 @@ function chooseTool(id: ToolId) {
   if (id === 'markdown') markdownVisited.value = true;
   if (id === 'diff') diffVisited.value = true;
   if (id === 'common') commonVisited.value = true;
+  if (id === 'api') apiVisited.value = true;
   active.value = id;
   updateToolRoute();
 }
@@ -314,7 +386,7 @@ function updateToolRoute() {
   } catch { /* 地址写入失败不应影响本地工具和正在编辑的内容。 */ }
 }
 
-// 刷新和浏览器前进/后退都从地址恢复；直接赋值避免恢复时再次改写历史。
+// 刷新和浏览器前进/后退都从地址恢复；仅旧接口调用链接需要替换为新地址。
 function restoreToolRoute() {
   const route = readToolRoute(window.location.href);
   if (route.tool === 'encoding') {
@@ -325,7 +397,9 @@ function restoreToolRoute() {
   if (route.tool === 'markdown') markdownVisited.value = true;
   if (route.tool === 'diff') diffVisited.value = true;
   if (route.tool === 'common') commonVisited.value = true;
+  if (route.tool === 'api') apiVisited.value = true;
   active.value = route.tool as ToolId;
+  if (route.tool === 'api' && new URLSearchParams(window.location.search).get('tool') === 'common') updateToolRoute();
 }
 function chooseCommonSubtool(id: 'ip' | 'dns' | 'text') {
   commonSubtool.value = id;
@@ -336,13 +410,13 @@ function chooseCommonSubtool(id: 'ip' | 'dns' | 'text') {
 
 <template>
   <main class="developer-toolbox" aria-labelledby="developer-toolbox-title">
-    <header class="toolbox-intro">
+    <header class="toolbox-intro" :inert="pageFullscreen">
       <div class="toolbox-eyebrow"><span class="toolbox-dot"></span> DEVELOPER UTILITIES</div>
       <h1 id="developer-toolbox-title">开发者工具箱</h1>
-      <p>常用文本、数据和前端开发工具集中于此。无需登录，大部分工具在浏览器中本地处理；IP、DNS 查询仅在主动查询时联网。</p>
+      <p>常用文本、数据和前端开发工具集中于此。无需登录，大部分工具在浏览器中本地处理；IP、DNS 查询和接口调用仅在主动发起时联网。</p>
     </header>
 
-    <nav class="toolbox-nav" aria-label="选择开发工具">
+    <nav class="toolbox-nav" :inert="pageFullscreen" aria-label="选择开发工具">
       <button v-for="tool in tools" :key="tool.id" type="button" class="toolbox-nav-card" :aria-pressed="active === tool.id" @click="chooseTool(tool.id)">
         <span class="toolbox-nav-icon">
           <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path :d="tool.icon"/></svg>
@@ -351,18 +425,25 @@ function chooseCommonSubtool(id: 'ip' | 'dns' | 'text') {
       </button>
     </nav>
 
-    <section ref="panel" class="toolbox-panel" :class="{ 'is-markdown': active === 'markdown', 'is-json': active === 'json', 'can-fullscreen': canFullscreen, 'is-fullscreen': fullscreen, 'is-viewport-fullscreen': viewportFullscreen }" :aria-label="currentTool.name" :role="viewportFullscreen ? 'dialog' : undefined" :aria-modal="viewportFullscreen ? true : undefined">
+    <section ref="panel" class="toolbox-panel" :class="{ 'is-markdown': active === 'markdown', 'is-json': active === 'json', 'can-fullscreen': canFullscreen, 'is-fullscreen': fullscreen, 'is-viewport-fullscreen': viewportFullscreen, 'is-page-fullscreen': pageFullscreen }" :aria-label="currentTool.name" :role="viewportFullscreen ? 'dialog' : undefined" :aria-modal="viewportFullscreen ? true : undefined">
       <header class="toolbox-panel-header">
         <div><h2>{{ currentTool.name }}</h2><p>{{ currentTool.description }}</p></div>
         <div class="toolbox-panel-actions">
-          <button v-if="canFullscreen" type="button" class="toolbox-btn small toolbox-fullscreen-btn" :disabled="fullscreenPending" :aria-pressed="fullscreen" :aria-label="fullscreen ? '退出全屏' : '全屏编辑'" :title="fullscreen ? '退出全屏（Esc）' : '全屏编辑'" @click="toggleFullscreen">
-            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-              <path v-if="fullscreen" d="M4 9h5V4m6 0v5h5m0 6h-5v5m-6 0v-5H4"/>
-              <path v-else d="M9 4H4v5m11-5h5v5m0 6v5h-5M4 15v5h5"/>
-            </svg>
-            {{ fullscreen ? '退出全屏' : '全屏' }}
-          </button>
-          <span v-if="active !== 'common' || commonSubtool === 'text'" class="toolbox-local"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg>本地处理</span>
+          <div v-if="canFullscreen" ref="fullscreenMenu" class="toolbox-fullscreen-menu">
+            <button ref="fullscreenButton" type="button" class="toolbox-btn small toolbox-fullscreen-btn" :disabled="fullscreenPending" :aria-pressed="fullscreen ? true : undefined" :aria-expanded="!fullscreen ? fullscreenMenuOpen : undefined" :aria-controls="!fullscreen ? 'toolbox-fullscreen-options' : undefined" :aria-label="fullscreen ? '退出全屏' : '全屏选项'" :title="fullscreen ? '退出全屏（Esc）' : '选择全屏模式'" @click="toggleFullscreenMenu">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path v-if="fullscreen" d="M4 9h5V4m6 0v5h5m0 6h-5v5m-6 0v-5H4"/>
+                <path v-else d="M9 4H4v5m11-5h5v5m0 6v5h-5M4 15v5h5"/>
+              </svg>
+              {{ fullscreen ? '退出全屏' : '全屏' }}
+              <svg v-if="!fullscreen" width="12" height="12" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m1 4 5 5 5-5"/></svg>
+            </button>
+            <div v-show="fullscreenMenuOpen && !fullscreen" id="toolbox-fullscreen-options" class="toolbox-fullscreen-options" role="group" aria-label="全屏模式">
+              <button type="button" @click="chooseFullscreen('page')"><strong>页面全屏</strong><span>保留网站顶部导航</span></button>
+              <button type="button" @click="chooseFullscreen('browser')"><strong>浏览器全屏</strong><span>铺满整个屏幕</span></button>
+            </div>
+          </div>
+          <span v-if="active !== 'api' && (active !== 'common' || commonSubtool === 'text')" class="toolbox-local"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg>本地处理</span>
           <span v-else class="toolbox-local"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3a15 15 0 0 1 0 18 15 15 0 0 1 0-18Z"/></svg>按需联网</span>
         </div>
       </header>
@@ -395,14 +476,14 @@ function chooseCommonSubtool(id: 'ip' | 'dns' | 'text') {
             <label for="tool-timestamp">时间戳</label>
             <input id="tool-timestamp" v-model="stampInput" type="text" inputmode="decimal" class="toolbox-input mono" placeholder="1767225600000" maxlength="25">
             <label for="tool-timestamp-unit" class="toolbox-secondary-label">单位</label>
-            <select id="tool-timestamp-unit" v-model="stampUnit" class="toolbox-input"><option value="milliseconds">毫秒（ms）</option><option value="seconds">秒（s）</option></select>
+            <UiSelect id="tool-timestamp-unit" v-model="stampUnit" :options="stampUnitOptions" label="时间戳单位" />
             <button type="button" class="toolbox-btn primary" @click="runDate('timestamp')">时间戳转日期</button>
           </div>
           <div class="toolbox-field toolbox-inner-card">
             <label for="tool-datetime">日期时间</label>
             <input id="tool-datetime" v-model="dateInput" type="text" class="toolbox-input mono" placeholder="2026-12-04 14:30:50.61" maxlength="30" autocomplete="off">
             <label for="tool-date-zone" class="toolbox-secondary-label">日期所属时区</label>
-            <select id="tool-date-zone" v-model="dateZone" class="toolbox-input"><option value="local">浏览器本地时区</option><option value="utc">UTC 世界协调时间</option></select>
+            <UiSelect id="tool-date-zone" v-model="dateZone" :options="dateZoneOptions" label="日期所属时区" />
             <button type="button" class="toolbox-btn primary" @click="runDate('date')">日期转时间戳</button>
           </div>
         </div>
@@ -479,11 +560,12 @@ function chooseCommonSubtool(id: 'ip' | 'dns' | 'text') {
       <DiffWorkspace v-if="diffVisited" v-show="active === 'diff'" :active="active === 'diff'" :fullscreen="fullscreen && active === 'diff'" />
       <UrlQueryWorkspace v-if="urlVisited" v-show="active === 'encoding' && encodingSubtool === 'url'" @copy="copyText" />
       <CommonTools v-if="commonVisited" v-show="active === 'common'" :fullscreen="fullscreen && active === 'common'" :subtool="commonSubtool" @copy="copyText" @change="chooseCommonSubtool" />
+      <HttpApiWorkspace v-if="apiVisited" v-show="active === 'api'" @copy="copyText" />
 
       <div v-if="notice" class="toolbox-notice" :class="notice.kind" :role="notice.kind === 'error' ? 'alert' : 'status'">{{ notice.text }}</div>
       <div v-if="clipboardNotice" class="toolbox-notice" :class="clipboardNotice.kind" :role="clipboardNotice.kind === 'error' ? 'alert' : 'status'">{{ clipboardNotice.text }}</div>
     </section>
-    <footer class="toolbox-footer">除主动发起的 IP、DNS 第三方查询外，工具均在浏览器内完成运算，不上传输入内容。Markdown 文件暂存在当前浏览器，可随时导出；清理浏览器数据会删除本地暂存。其他工具的输入和转换结果刷新后清除。</footer>
+    <footer class="toolbox-footer" :inert="pageFullscreen">除主动发起的网络查询和接口调用外，工具均在浏览器内完成运算，不上传输入内容。Markdown 文件暂存在当前浏览器，可随时导出；清理浏览器数据会删除本地暂存。其他工具的输入和转换结果刷新后清除。</footer>
   </main>
 </template>
 
@@ -515,7 +597,24 @@ function chooseCommonSubtool(id: 'ip' | 'dns' | 'text') {
 .toolbox-panel-actions { display: flex; align-items: center; gap: 8px; flex-shrink: 0; flex-wrap: wrap; }
 .toolbox-panel-header > div:first-child { min-width: 0; }
 .toolbox-fullscreen-btn { display: inline-flex; align-items: center; justify-content: center; gap: 6px; }
-.toolbox-fullscreen-btn[aria-pressed="true"] { border-color: var(--vp-c-brand-1); color: var(--vp-c-brand-1); background: var(--vp-c-brand-soft); }
+.toolbox-fullscreen-btn:is([aria-pressed="true"], [aria-expanded="true"]) { border-color: var(--vp-c-brand-1); color: var(--vp-c-brand-1); background: var(--vp-c-brand-soft); }
+/* 两个全屏选项共用一个操作入口，窄屏下也不会挤压工具标题。 */
+.toolbox-fullscreen-menu { position: relative; flex: none; }
+.toolbox-fullscreen-options {
+  position: absolute; top: calc(100% + 8px); right: 0; z-index: 5;
+  min-width: 188px; max-width: calc(100vw - 48px); padding: 6px;
+  border: 1px solid var(--tool-border); border-radius: var(--ms-radius-md);
+  background: var(--tool-surface); box-shadow: var(--ms-shadow-popover);
+}
+.toolbox-fullscreen-options button {
+  display: flex; flex-direction: column; align-items: flex-start; justify-content: center;
+  width: 100%; min-height: var(--ms-form-height); padding: 8px var(--ms-form-padding);
+  border-radius: var(--ms-form-radius); text-align: left; cursor: pointer;
+}
+.toolbox-fullscreen-options button strong { font-size: 13px; font-weight: 600; line-height: var(--ms-form-line-height); }
+.toolbox-fullscreen-options button span { font-size: 12px; line-height: 18px; color: var(--vp-c-text-2); }
+.toolbox-fullscreen-options button:hover { background: var(--vp-c-brand-soft); color: var(--vp-c-brand-1); }
+.toolbox-fullscreen-options button:focus-visible { outline: 2px solid var(--vp-c-brand-1); outline-offset: -2px; }
 .toolbox-local { white-space: nowrap; display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-height: var(--ms-form-compact-height); box-sizing: border-box; color: var(--vp-c-text-2); background: var(--tool-muted); border: 1px solid transparent; border-radius: 99px; padding: 5px 12px; font-size: 12px; line-height: var(--ms-form-line-height); }
 .toolbox-panel:is(.is-fullscreen, :fullscreen) {
   display: flex;
@@ -532,6 +631,14 @@ function chooseCommonSubtool(id: 'ip' | 'dns' | 'text') {
   overscroll-behavior: contain;
 }
 .toolbox-panel.is-viewport-fullscreen { position: fixed; z-index: 1000; inset: 0; }
+/* 页面全屏只占据顶部网站导航以下的区域；导航及其菜单仍可操作。 */
+.toolbox-panel.is-page-fullscreen {
+  position: fixed;
+  z-index: calc(var(--vp-z-index-nav, 30) - 1);
+  inset: calc(var(--vp-nav-height, 64px) + var(--vp-layout-top-height, 0px)) 0 0;
+  height: auto;
+}
+:global(html.ms-toolbox-page-fullscreen .VPNav) { position: fixed; }
 .toolbox-panel:fullscreen::backdrop { background: var(--tool-surface); }
 .toolbox-panel.is-fullscreen .toolbox-panel-header {
   position: sticky;
@@ -561,7 +668,7 @@ function chooseCommonSubtool(id: 'ip' | 'dns' | 'text') {
 .toolbox-editor { display: block; min-height: 260px; height: 260px; padding: 14px; resize: vertical; overflow: auto; font-family: var(--vp-font-family-mono); font-size: 13px; line-height: 1.7; }
 .toolbox-output, .toolbox-matches { background: var(--tool-muted); }
 .toolbox-input { min-height: var(--ms-form-height); font-size: 14px; line-height: var(--ms-form-line-height); }
-.toolbox-input:not(select) { padding: 8px var(--ms-form-padding); }
+.toolbox-input { padding: 8px var(--ms-form-padding); }
 .toolbox-input.mono { font-family: var(--vp-font-family-mono); }
 .toolbox-input::placeholder, .toolbox-editor::placeholder { color: var(--vp-c-text-2); opacity: .8; }
 .toolbox-controls { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-top: 16px; }
@@ -615,7 +722,7 @@ function chooseCommonSubtool(id: 'ip' | 'dns' | 'text') {
 .toolbox-zero-match { color: var(--vp-c-brand-1); font-weight: 700; }
 .toolbox-match-groups { margin-top: 4px; color: var(--vp-c-text-2); font-size: 12px; white-space: pre-wrap; overflow-wrap: anywhere; }
 .toolbox-footer { margin-top: 18px; color: var(--vp-c-text-2); font-size: 12px; line-height: 1.6; text-align: center; }
-@media (min-width: 1120px) { .toolbox-nav { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
+@media (min-width: 901px) { .toolbox-nav { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
 @media (max-width: 900px) { .toolbox-nav { grid-template-columns: repeat(2, minmax(0,1fr)); } .developer-toolbox { padding: 40px 24px 56px; } }
 @media (max-width: 640px) {
   .developer-toolbox { padding: 28px 16px 40px; }
@@ -631,7 +738,9 @@ function chooseCommonSubtool(id: 'ip' | 'dns' | 'text') {
   .toolbox-panel-header { flex-wrap: wrap; }
   .toolbox-subtabs { display: flex; }
   .toolbox-subtabs button { flex: 1; padding-inline: 8px; }
-  .toolbox-panel.can-fullscreen .toolbox-panel-actions { margin-left: auto; }
+  .toolbox-panel.can-fullscreen .toolbox-panel-actions { margin-left: auto; position: relative; }
+  /* 窄屏以整组头部操作为锚点，避免菜单从前方按钮向左展开时超出视口。 */
+  .toolbox-fullscreen-menu { position: static; }
   .toolbox-panel.is-json.is-fullscreen > .toolbox-edit-grid { flex: none; }
   .toolbox-panel.is-json.is-fullscreen .toolbox-editor { flex: none; min-height: 260px; height: clamp(260px, 48dvh, 500px); }
   .toolbox-panel-header h2 { font-size: 20px; }

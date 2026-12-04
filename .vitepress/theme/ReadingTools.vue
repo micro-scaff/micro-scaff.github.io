@@ -5,6 +5,7 @@ import { findDocument, formatDocumentDate } from "./document-catalog";
 import { useReadingState, type ReadingPreferences } from "./reading-state";
 import { calculateReadingProgress, consumeResumeUrl, restoreReadingPosition } from "./reading-model";
 import UiIcon from "./UiIcon.vue";
+import UiSelect from "./UiSelect.vue";
 import "./reading-tools.css";
 
 const { site } = useData();
@@ -22,6 +23,7 @@ const sharePanelOpen = ref(false);
 const settingsPanelOpen = ref(false);
 const selectedHeading = ref("");
 const headings = ref<{ id: string; title: string }[]>([]);
+const headingOptions = computed(() => headings.value.map(heading => ({ value: heading.id, label: heading.title })));
 const feedback = ref("");
 const fontSizeChoices: Array<{ value: ReadingPreferences["fontSize"]; label: string }> = [
   { value: "small", label: "小" }, { value: "normal", label: "标准" }, { value: "large", label: "大" },
@@ -348,12 +350,10 @@ onBeforeUnmount(() => {
     <div v-if="sharePanelOpen" class="ms-reading-panel">
       <button type="button" class="ms-reading-button" @click="copyLink()">复制文档链接</button>
       <template v-if="headings.length">
-        <label class="ms-reading-select-label">
-          <span>选择章节</span>
-          <select v-model="selectedHeading" aria-label="选择要分享的章节">
-            <option v-for="heading in headings" :key="heading.id" :value="heading.id">{{ heading.title }}</option>
-          </select>
-        </label>
+        <div class="ms-reading-select-label">
+          <label for="reading-share-heading">选择章节</label>
+          <UiSelect id="reading-share-heading" v-model="selectedHeading" :options="headingOptions" label="选择要分享的章节" />
+        </div>
         <button type="button" class="ms-reading-button" :disabled="!selectedHeading" @click="copyLink(true)">复制章节链接</button>
       </template>
     </div>

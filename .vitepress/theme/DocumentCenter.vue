@@ -6,6 +6,7 @@
 import { computed, nextTick, onMounted, ref, watch } from 'vue';
 import { useRoute, useRouter, withBase } from 'vitepress';
 import UiIcon from './UiIcon.vue';
+import UiSelect from './UiSelect.vue';
 import { documents, findDocument, formatDocumentDate, type CatalogDocument } from './document-catalog';
 import { useReadingState } from './reading-state';
 
@@ -27,6 +28,12 @@ const view = ref<View>('all');
 const section = ref('all');
 const query = ref('');
 const sort = ref<Sort>('updated');
+// 全部文档、收藏、阅读记录使用相同下拉组件，按当前视图提供合法排序方式。
+const sortOptions = computed<{ value: Sort; label: string }[]>(() => [
+  ...(view.value !== 'all' ? [{ value: 'activity' as const, label: view.value === 'recent' ? '最近阅读优先' : '最近收藏优先' }] : []),
+  { value: 'updated', label: '最近更新优先' },
+  { value: 'title', label: '标题排序' }
+]);
 const currentPage = ref(1);
 const pageSize = 12;
 const confirmClear = ref(false);
@@ -166,14 +173,10 @@ const progressValue = (value: number | undefined) => Math.max(0, Math.min(100, M
             <input v-model="query" type="search" autocomplete="off" placeholder="输入文档标题或文件名" />
           </span>
         </label>
-        <label class="center-input center-sort">
-          <span>排序方式</span>
-          <select v-model="sort">
-            <option v-if="view !== 'all'" value="activity">{{ view === 'recent' ? '最近阅读优先' : '最近收藏优先' }}</option>
-            <option value="updated">最近更新优先</option>
-            <option value="title">标题排序</option>
-          </select>
-        </label>
+        <div class="center-input center-sort">
+          <label for="center-sort-select">排序方式</label>
+          <UiSelect id="center-sort-select" v-model="sort" :options="sortOptions" label="排序方式" />
+        </div>
       </div>
       <div class="center-sections" role="group" aria-label="文档分类">
         <button v-for="option in sectionOptions" :key="option.value" type="button" :aria-pressed="section === option.value" :class="{ selected: section === option.value }" @click="changeSection(option.value)">
@@ -274,14 +277,13 @@ const progressValue = (value: number | undefined) => Math.max(0, Math.min(100, M
 .center-filters { display: grid; gap: 16px; margin-bottom: 24px; }
 .center-controls { display: grid; grid-template-columns: minmax(0, 1fr) minmax(180px, 240px); gap: 16px; }
 .center-input { display: grid; gap: 8px; min-width: 0; color: var(--vp-c-text-2); font-size: 13px; line-height: var(--ms-form-line-height, 20px); }
-/* 输入框和排序控件共享行高与最小高度，避免默认输入行高叠加内边距后比 select 更高。 */
-.search-field, .center-input select { box-sizing: border-box; min-height: var(--ms-form-height, 44px); color: var(--vp-c-text-1); background-color: var(--ms-surface, var(--vp-c-bg)); border: 1px solid var(--ms-border, var(--vp-c-divider)); border-radius: var(--ms-form-radius, 8px); font: inherit; font-size: 14px; line-height: var(--ms-form-line-height, 20px); }
+/* 搜索框与共享下拉组件保持同一高度和视觉边距。 */
+.search-field { box-sizing: border-box; min-height: var(--ms-form-height, 44px); color: var(--vp-c-text-1); background-color: var(--ms-surface, var(--vp-c-bg)); border: 1px solid var(--ms-border, var(--vp-c-divider)); border-radius: var(--ms-form-radius, 8px); font: inherit; font-size: 14px; line-height: var(--ms-form-line-height, 20px); }
 .search-field { display: flex; align-items: center; gap: 8px; padding-inline: var(--ms-form-padding, 12px); }
-.search-field:focus-within, .center-input select:focus-visible { outline: 2px solid var(--vp-c-brand-1); outline-offset: 2px; }
+.search-field:focus-within { outline: 2px solid var(--vp-c-brand-1); outline-offset: 2px; }
 .search-field svg { flex-shrink: 0; color: var(--vp-c-text-2); }
 .search-field input { width: 100%; min-width: 0; flex: 1; padding: 10px 0; line-height: inherit; outline: none; }
 .search-field input::placeholder { color: var(--vp-c-text-2); }
-.center-input select { width: 100%; cursor: pointer; }
 .center-sections { display: flex; flex-wrap: wrap; gap: 8px; }
 .center-sections button { font-size: 13px; border-color: var(--ms-border, var(--vp-c-divider)); min-height: var(--ms-form-compact-height, 32px); padding-block: 4px; }
 .center-note { color: var(--vp-c-text-2); font-size: 13px; line-height: 1.65; }
@@ -321,7 +323,7 @@ const progressValue = (value: number | undefined) => Math.max(0, Math.min(100, M
 .center-pagination button { border-color: var(--ms-border, var(--vp-c-divider)); color: var(--vp-c-text-1); }
 .center-pagination button:not(:disabled):hover { color: var(--vp-c-brand-1); background: var(--vp-c-brand-soft); }
 .center-pagination button:disabled { opacity: .5; cursor: not-allowed; }
-.document-center :is(a, button, select):focus-visible { outline: 2px solid var(--vp-c-brand-1); outline-offset: 2px; }
+.document-center :is(a, button):focus-visible { outline: 2px solid var(--vp-c-brand-1); outline-offset: 2px; }
 @media (max-width: 900px) { .center-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 @media (max-width: 600px) {
   .document-center { padding: 24px 16px 56px; }

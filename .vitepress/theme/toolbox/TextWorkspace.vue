@@ -4,12 +4,23 @@
  * 记录生成结果时的原文与规则签名；任一变化都将结果标记为待更新，防止误复制旧结果。
  */
 import { computed, ref } from 'vue';
+import UiSelect from '../UiSelect.vue';
 import { MAX_TEXT_LENGTH } from './utilities.mjs';
 import { countText, defaultTextRules, processText, MAX_TEXT_SEPARATOR_LENGTH } from './text-tools.mjs';
 
 withDefaults(defineProps<{ fullscreen?: boolean }>(), { fullscreen: false });
 const emit = defineEmits<{ copy: [value: string] }>();
 
+const sortOptions = [
+  { value: 'none', label: '保持原顺序' },
+  { value: 'asc', label: '升序排列' },
+  { value: 'desc', label: '降序排列' }
+] as const;
+const letterCaseOptions = [
+  { value: 'none', label: '保持原样' },
+  { value: 'upper', label: '转为大写' },
+  { value: 'lower', label: '转为小写' }
+] as const;
 const separatorOptions = [
   { value: 'newline', label: '换行' },
   { value: 'comma', label: '逗号 (,)' },
@@ -107,34 +118,22 @@ function copyResult() {
         <label class="text-check" :class="{ selected: deduplicate }"><input v-model="deduplicate" type="checkbox"/> 去重（保留顺序）</label>
       </div>
       <div class="text-rule-grid">
-        <label class="text-field">
-          <span>排序方式</span>
-          <select v-model="sort" class="text-control">
-            <option value="none">保持原顺序</option>
-            <option value="asc">升序排列</option>
-            <option value="desc">降序排列</option>
-          </select>
-        </label>
-        <label class="text-field">
-          <span>大小写转换</span>
-          <select v-model="letterCase" class="text-control">
-            <option value="none">保持原样</option>
-            <option value="upper">转为大写</option>
-            <option value="lower">转为小写</option>
-          </select>
-        </label>
+        <div class="text-field">
+          <label for="text-sort">排序方式</label>
+          <UiSelect id="text-sort" v-model="sort" :options="sortOptions" label="排序方式" @change="processError = ''" />
+        </div>
+        <div class="text-field">
+          <label for="text-letter-case">大小写转换</label>
+          <UiSelect id="text-letter-case" v-model="letterCase" :options="letterCaseOptions" label="大小写转换" @change="processError = ''" />
+        </div>
         <div class="text-field">
           <label for="text-split-by">输入分隔符</label>
-          <select id="text-split-by" v-model="splitBy" class="text-control">
-            <option v-for="option in separatorOptions" :key="option.value" :value="option.value">{{ option.label }}</option>
-          </select>
+          <UiSelect id="text-split-by" v-model="splitBy" :options="separatorOptions" label="输入分隔符" @change="processError = ''" />
           <input v-if="splitBy === 'custom'" v-model="customSplit" class="text-control mono" type="text" autocomplete="off" spellcheck="false" :maxlength="MAX_TEXT_SEPARATOR_LENGTH" placeholder="例如 | 或 ，" aria-label="自定义输入分隔符" required/>
         </div>
         <div class="text-field">
           <label for="text-join-by">输出分隔符</label>
-          <select id="text-join-by" v-model="joinBy" class="text-control">
-            <option v-for="option in separatorOptions" :key="option.value" :value="option.value">{{ option.label }}</option>
-          </select>
+          <UiSelect id="text-join-by" v-model="joinBy" :options="separatorOptions" label="输出分隔符" @change="processError = ''" />
           <input v-if="joinBy === 'custom'" v-model="customJoin" class="text-control mono" type="text" autocomplete="off" spellcheck="false" :maxlength="MAX_TEXT_SEPARATOR_LENGTH" placeholder="例如 | 或 ，" aria-label="自定义输出分隔符" required/>
         </div>
       </div>
@@ -208,7 +207,7 @@ input.text-control { padding: 8px var(--ms-form-padding, 12px); }
 .text-btn.ghost { background: transparent; border-color: transparent; color: var(--vp-c-text-2); }
 .text-rules-heading .text-btn { min-height: var(--ms-form-compact-height, 32px); padding: 5px 10px; font-size: 12px; }
 .text-btn:disabled { opacity: .5; cursor: not-allowed; }
-.text-workspace :is(button, input, select, textarea):focus-visible { outline: 2px solid var(--vp-c-brand-1); outline-offset: 2px; }
+.text-workspace :is(button, input, textarea):focus-visible { outline: 2px solid var(--vp-c-brand-1); outline-offset: 2px; }
 .text-hint, .text-notice { margin: 0; color: var(--vp-c-text-2); font-size: 13px; line-height: 1.65; overflow-wrap: anywhere; }
 .text-hint.local { color: var(--vp-c-text-2); }
 .text-notice { padding: 10px 12px; border: 1px solid var(--tool-border); border-radius: 8px; background: var(--tool-muted); }

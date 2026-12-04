@@ -100,7 +100,7 @@
   }
 }
 
-.ms-reading-tools :is(button, select):focus-visible {
+.ms-reading-tools button:focus-visible {
   outline: 2px solid var(--vp-c-brand-1);
   outline-offset: 2px;
 }
@@ -125,21 +125,6 @@
   gap: 4px;
   min-width: 0;
   color: var(--vp-c-text-2);
-}
-
-.ms-reading-select-label select {
-  display: block;
-  min-width: 0;
-  max-width: 100%;
-  width: 100%;
-  min-height: var(--ms-form-height, 44px);
-  border: 1px solid var(--ms-border, var(--vp-c-divider));
-  border-radius: var(--ms-form-radius, 8px);
-  background-color: var(--ms-surface, var(--vp-c-bg));
-  color: var(--vp-c-text-1);
-  font: inherit;
-  line-height: var(--ms-form-line-height, 20px);
-  cursor: pointer;
 }
 
 .ms-reading-preferences {
@@ -273,9 +258,6 @@ html[data-ms-reading-focus] .Layout .VPDoc .content-container {
 }
 
 @media (max-width: 767px), (pointer: coarse) {
-  .ms-reading-select-label select {
-    font-size: 16px;
-  }
   .ms-reading-actions,
   .ms-reading-choices {
     gap: 8px;
@@ -322,7 +304,7 @@ html[data-ms-reading-focus] .Layout .VPDoc .content-container {
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .ms-reading-tools :is(button, select) {
+  .ms-reading-tools button {
     transition: none;
   }
 }

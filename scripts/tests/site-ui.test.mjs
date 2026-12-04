@@ -16,9 +16,13 @@ test('首页和独立功能页持久源码正确生成，保留真实分类和�
   assert.match(center, /全部文档/);
   assert.ok(!center.includes('class="VPSidebar"'), '独立文档中心不应显示文章侧栏');
   const toolbox = readHtml('developer-tools', 'index.html');
-  for (const label of ['JSON 格式化', 'JSON / 代码对比', '日期时间', '颜色转换', '编码与 URL', '正则测试', 'Markdown 预览', '常用工具集']) assert.ok(toolbox.includes(label), label);
-  assert.equal((toolbox.match(/class="toolbox-nav-card"/g) || []).length, 8, '工具箱应展示八个工具入口');
+  for (const label of ['JSON 格式化', 'JSON / 代码对比', '日期时间', '颜色转换', '编码与 URL', '正则测试', 'Markdown 预览', '常用工具集', '接口请求']) assert.ok(toolbox.includes(label), label);
+  assert.equal((toolbox.match(/class="toolbox-nav-card"/g) || []).length, 9, '工具箱应展示九个工具入口');
   assert.ok(fs.existsSync(path.join(dist, 'micro-scaff-mark.svg')));
+  // 同源公开示例用于接口调用自检，必须随静态站点发布。
+  const example = JSON.parse(readHtml('toolbox-api-example.json'));
+  assert.equal(example.success, true);
+  assert.equal(example.data.name, 'Micro Scaff');
 });
 
 test('真实文档路由均发布且不被新功能页混入目录', () => {
@@ -45,4 +49,19 @@ test('现有文章构建保留侧栏、搜索、阅读工具和章节导航', ()
     assert.match(page, /<font\s+[^>]+>/i, '旧文档中的 font 应作为原生 HTML 渲染');
     assert.match(page, /title="复制代码"/, '代码复制提示应使用中文');
   }
+});
+
+test('站内选择控件统一复用 UiSelect，静态页面保留可访问的选择入口', () => {
+  const theme = path.resolve('.vitepress/theme');
+  // 仅检查站内实际功能组件，文档中的原生 select 示例不受此约束。
+  for (const file of ['DeveloperToolbox.vue', 'DocumentCenter.vue', 'ReadingTools.vue', 'toolbox/NetworkLookup.vue', 'toolbox/TextWorkspace.vue', 'toolbox/HttpApiWorkspace.vue']) {
+    const source = fs.readFileSync(path.join(theme, file), 'utf8');
+    assert.match(source, /import UiSelect from /, `${file} 应引入共享组件`);
+    assert.match(source, /<UiSelect\b/, `${file} 应使用共享组件`);
+    assert.doesNotMatch(source, /<select\b/i, `${file} 不应混用原生选择框`);
+  }
+  const center = readHtml('document-center', 'index.html');
+  assert.match(center, /<button[^>]*role="combobox"[^>]*aria-label="排序方式"[^>]*aria-expanded="false"/);
+  assert.match(center, /最近更新优先/);
+  assert.doesNotMatch(center, /<select\b/i);
 });

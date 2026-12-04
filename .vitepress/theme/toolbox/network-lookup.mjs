@@ -1,12 +1,22 @@
 /**
  * 外部查询适配层：构建固定服务地址、校验公开 IP / 域名，并规范化响应。
- * 请求不携带登录凭据，不自动重试；超时与主动取消共用 AbortController，最终统一清理监听。
+ * 请求不携带登录凭据。自动选择模式仅在显式提交后逐一尝试已列出的服务，不对同一服务重试。
+ * 超时与主动取消共用 AbortController，最终统一清理监听。
  */
-// The anonymous ipapi.is endpoint and public DNS JSON services require no keys.
-// A single, explicitly requested lookup is sent directly from the user's browser.
-const IP_ENDPOINT = 'https://api.ipapi.is/';
-export const IP_SOURCE = { name: 'ipapi.is', documentation: 'https://ipapi.is/free-tier.html' };
+// 公共服务的浏览器跨域支持、额度和可用性各不相同，全部使用固定 HTTPS 入口。
+export const IP_SOURCES = {
+  ipsb: { name: 'IP.SB', endpoint: 'https://api.ip.sb/geoip', documentation: 'https://ip.sb/api/' },
+  freeipapi: { name: 'Free IP API', endpoint: 'https://free.freeipapi.com/api/v1/json', documentation: 'https://freeipapi.com/docs/api-reference/get-ip-info' },
+  ipapi: { name: 'ipapi.is', endpoint: 'https://api.ipapi.is/', documentation: 'https://ipapi.is/free-tier.html' }
+};
+export const IP_SOURCE = IP_SOURCES.ipapi;
 export const DNS_SOURCES = {
+  aliyun: {
+    name: '阿里公共 DNS',
+    endpoint: 'https://dns.alidns.com/resolve',
+    documentation: 'https://www.alidns.com/',
+    accept: 'application/json'
+  },
   google: {
     name: 'Google Public DNS',
     endpoint: 'https://dns.google/resolve',
@@ -61,9 +71,14 @@ export function normalizePublicIp(input) {
   throw new Error('请输入有效的 IPv4 或 IPv6 地址。');
 }
 
-export function buildIpLookupUrl(ip = '') {
-  const url = new URL(IP_ENDPOINT);
-  if (ip !== '') url.searchParams.set('q', normalizePublicIp(ip));
+export function buildIpLookupUrl(ip = '', source = 'ipapi') {
+  if (!Object.hasOwn(IP_SOURCES, source)) throw new Error('请选择有效的 IP 服务。');
+  const url = new URL(IP_SOURCES[source].endpoint);
+  if (ip !== '') {
+    const address = normalizePublicIp(ip);
+    if (source === 'ipapi') url.searchParams.set('q', address);
+    else url.pathname += `/${encodeURIComponent(address)}`;
+  }
   return url.href;
 }
 
@@ -103,16 +118,48 @@ function readableField(value) {
   return typeof value === 'string' && value.trim() ? value : '—';
 }
 
-export function parseIpLookup(data) {
+function formatAsn(number, organization) {
+  if (!/^\d+$/.test(String(number ?? ''))) return null;
+  return `AS${number}${typeof organization === 'string' && organization.trim() ? ` ${organization.trim()}` : ''}`;
+}
+
+export function parseIpLookup(data, source = 'ipapi') {
   if (!data || typeof data !== 'object') throw new Error('IP 服务返回了无效结果。');
   if (data.is_bogon === true || data.reserved === true) throw new Error('该 IP 为非公网或保留地址，没有可查询的归属信息。');
-  if (data.error || typeof data.ip !== 'string') throw new Error('IP 服务未返回可用的查询结果，请稍后重试。');
-  // Support both anonymous response formats without exposing unrelated fields.
+  const ip = source === 'freeipapi' ? data.ipAddress : data.ip;
+  if (data.error || typeof ip !== 'string') throw new Error('IP 服务未返回可用的查询结果，请稍后重试。');
+  // 校验服务返回的地址，空值或非公网地址都不能作为成功结果。
+  const normalizedIp = normalizePublicIp(ip);
+  // 各服务的归属信息字段不同；仅展示所需数据，不把额外属性写入界面。
+  if (source === 'freeipapi') {
+    return {
+      ip: normalizedIp,
+      country: readableField(data.countryName),
+      region: readableField(data.regionName),
+      city: readableField(data.cityName),
+      company: readableField(data.asnOrganization),
+      asn: readableField(formatAsn(data.asn, data.asnOrganization)),
+      // country timeZones 可能覆盖多个地区，不能将第一项误当作该 IP 的精确时区。
+      timezone: readableField(data.timeZone || data.timezone || (Array.isArray(data.timeZones) && data.timeZones.length === 1 ? data.timeZones[0] : null))
+    };
+  }
+  if (source === 'ipsb') {
+    return {
+      ip: normalizedIp,
+      country: readableField(data.country),
+      region: readableField(data.region),
+      city: readableField(data.city),
+      company: readableField(data.isp || data.organization || data.asn_organization),
+      asn: readableField(formatAsn(data.asn, data.asn_organization)),
+      timezone: readableField(data.timezone)
+    };
+  }
+  // ipapi.is 同时兼容旧版嵌套字段与新版匿名扁平字段。
   const location = data.location && typeof data.location === 'object' ? data.location : data;
   const company = typeof data.company === 'string' ? data.company : data.company?.name || data.company_name;
   const asn = typeof data.asn === 'string' ? data.asn : (data.asn?.asn ? `AS${data.asn.asn} ${data.asn.org || ''}`.trim() : data.asn_num ? `AS${data.asn_num} ${data.asn_org || ''}`.trim() : null);
   return {
-    ip: data.ip,
+    ip: normalizedIp,
     country: readableField(location.country || data.cc),
     region: readableField(location.region || location.state),
     city: readableField(location.city),
@@ -140,8 +187,7 @@ export function parseDnsLookup(data) {
   };
 }
 
-// An internal abort signal covers both timeout and explicit cancellation and is also
-// used for reading the response body. Neither errors nor rate limits trigger retries.
+// 单次请求不重试；超时和主动取消同样适用于响应体读取。
 export async function fetchLookupJson(url, {
   signal,
   accept = 'application/json',
@@ -167,7 +213,7 @@ export async function fetchLookupJson(url, {
         signal: controller.signal
       });
     } catch {
-      throw new Error('无法连接查询服务，请检查网络或稍后重试。');
+      throw new Error('无法连接查询服务（网络不可达或跨域限制）。');
     }
     if (response.status === 429) throw new Error('查询服务已达到频率限制，请稍后再试。');
     if (!response.ok) throw new Error(`查询服务暂不可用（HTTP ${response.status}），请稍后重试。`);
@@ -182,4 +228,53 @@ export async function fetchLookupJson(url, {
     clearTimeout(timer);
     signal?.removeEventListener('abort', abort);
   }
+}
+
+/** 用户选择的服务固定在白名单内；自动模式最多依次尝试每个已展示服务一次。 */
+export function lookupSourceKeys(sources, source = 'auto') {
+  if (source === 'auto') return Object.keys(sources);
+  if (!Object.hasOwn(sources, source)) throw new Error('请选择有效的查询服务。');
+  return [source];
+}
+
+async function lookupFromSources(sources, keys, buildUrl, parseResult, options) {
+  const { signal, fetchImpl, onAttempt, timeoutMs = keys.length > 1 ? 6500 : 12000 } = options;
+  const errors = [];
+  for (const [index, key] of keys.entries()) {
+    if (signal?.aborted) throw new Error('已取消查询。');
+    const provider = sources[key];
+    onAttempt?.({ key, name: provider.name, index: index + 1, total: keys.length });
+    try {
+      const data = await fetchLookupJson(buildUrl(key), { signal, fetchImpl, timeoutMs, accept: provider.accept });
+      if (signal?.aborted) throw new Error('已取消查询。');
+      return { result: parseResult(data, key), source: key, provider: provider.name, attempts: index + 1 };
+    } catch (error) {
+      if (signal?.aborted) throw new Error('已取消查询。');
+      errors.push(`${provider.name}：${error instanceof Error ? error.message : '查询失败。'}`);
+    }
+  }
+  throw new Error(`${errors.join('；')} ${keys.length > 1 ? '所有已列出的服务均查询失败，请检查网络或稍后重试。' : '可尝试切换查询服务。'}`);
+}
+
+/** 仅接受单个公开 IP（空值表示当前出口），不会向目标地址直接发起请求。 */
+export function lookupIp(ip = '', source = 'auto', options = {}) {
+  const address = ip === '' ? '' : normalizePublicIp(ip);
+  const keys = lookupSourceKeys(IP_SOURCES, source);
+  return lookupFromSources(IP_SOURCES, keys, key => buildIpLookupUrl(address, key), (data, key) => {
+    const result = parseIpLookup(data, key);
+    if (address && result.ip !== address) throw new Error('IP 服务返回的地址与查询地址不一致。');
+    return result;
+  }, options);
+}
+
+/** NXDOMAIN/NOERROR（无记录也算）是完整应答；仅 SERVFAIL/REFUSED 在自动模式继续备用服务。 */
+export function lookupDns(name, type = 'A', source = 'auto', options = {}) {
+  const domain = normalizeDnsName(name);
+  if (!DNS_TYPES.includes(type)) throw new Error('请选择支持的 DNS 记录类型。');
+  const keys = lookupSourceKeys(DNS_SOURCES, source);
+  return lookupFromSources(DNS_SOURCES, keys, key => buildDnsLookupUrl(domain, type, key), data => {
+    const result = parseDnsLookup(data);
+    if (source === 'auto' && [2, 5].includes(result.status)) throw new Error(`DNS 服务返回 ${result.statusName}（${result.status}）。`);
+    return result;
+  }, options);
 }
