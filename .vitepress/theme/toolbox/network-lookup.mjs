@@ -5,6 +5,9 @@
  */
 // 公共服务的浏览器跨域支持、额度和可用性各不相同，全部使用固定 HTTPS 入口。
 export const IP_SOURCES = {
+  ip258: { name: 'IP258（国内）', endpoint: 'https://ip258.cn/api/ip_api.php', documentation: 'https://ip258.cn/api-doc/ip-api.php' },
+  i5p: { name: 'I5P（中文）', endpoint: 'https://www.i5p.com/api/ip', currentEndpoint: 'https://www.i5p.com/api/myip', documentation: 'https://www.i5p.com/zh/apidoc' },
+  ipwho: { name: 'IPWhois（海外）', endpoint: 'https://ipwho.is/', documentation: 'https://ipwhois.io/documentation' },
   ipsb: { name: 'IP.SB', endpoint: 'https://api.ip.sb/geoip', documentation: 'https://ip.sb/api/' },
   freeipapi: { name: 'Free IP API', endpoint: 'https://free.freeipapi.com/api/v1/json', documentation: 'https://freeipapi.com/docs/api-reference/get-ip-info' },
   ipapi: { name: 'ipapi.is', endpoint: 'https://api.ipapi.is/', documentation: 'https://ipapi.is/free-tier.html' }
@@ -73,11 +76,14 @@ export function normalizePublicIp(input) {
 
 export function buildIpLookupUrl(ip = '', source = 'ipapi') {
   if (!Object.hasOwn(IP_SOURCES, source)) throw new Error('请选择有效的 IP 服务。');
-  const url = new URL(IP_SOURCES[source].endpoint);
+  const provider = IP_SOURCES[source];
+  const url = new URL(ip === '' && provider.currentEndpoint ? provider.currentEndpoint : provider.endpoint);
   if (ip !== '') {
     const address = normalizePublicIp(ip);
     if (source === 'ipapi') url.searchParams.set('q', address);
-    else url.pathname += `/${encodeURIComponent(address)}`;
+    else if (source === 'ip258' || source === 'i5p') url.searchParams.set('ip', address);
+    // IPWhois 的入口已经带有尾部斜线，避免生成双斜线；IPv6 仍由 URL 安全编码。
+    else url.pathname = `${url.pathname.replace(/\/$/, '')}/${encodeURIComponent(address)}`;
   }
   return url.href;
 }
@@ -119,18 +125,51 @@ function readableField(value) {
 }
 
 function formatAsn(number, organization) {
-  if (!/^\d+$/.test(String(number ?? ''))) return null;
-  return `AS${number}${typeof organization === 'string' && organization.trim() ? ` ${organization.trim()}` : ''}`;
+  const digits = String(number ?? '').trim().replace(/^AS/i, '');
+  if (!/^\d+$/.test(digits)) return null;
+  return `AS${digits}${typeof organization === 'string' && organization.trim() ? ` ${organization.trim()}` : ''}`;
 }
 
 export function parseIpLookup(data, source = 'ipapi') {
   if (!data || typeof data !== 'object') throw new Error('IP 服务返回了无效结果。');
   if (data.is_bogon === true || data.reserved === true) throw new Error('该 IP 为非公网或保留地址，没有可查询的归属信息。');
+  // 国内 IP258 和中文 I5P 使用业务状态码及嵌套 data，HTTP 200 并不一定代表查询成功。
+  if (source === 'ip258' || source === 'i5p') {
+    const successCode = source === 'ip258' ? 200 : 0;
+    const code = Number(data.code);
+    if (code === 429) throw new Error('查询服务已达到频率限制，请稍后再试。');
+    if (code === 401 || code === 403) throw new Error('查询服务限制了当前请求（权限、额度或访问限制）。');
+    const detail = data.data;
+    if (data.code == null || code !== successCode || !detail || typeof detail.ip !== 'string') {
+      throw new Error('IP 服务未返回可用的查询结果，请稍后重试。');
+    }
+    const result = {
+      ip: normalizePublicIp(detail.ip),
+      country: readableField(detail.country),
+      region: readableField(detail.prov || detail.province),
+      city: readableField(detail.city),
+      company: readableField(detail.isp || detail.as_name),
+      asn: readableField(formatAsn(detail.ip_asn || detail.asn, detail.as_name)),
+      timezone: readableField(detail.timezone)
+    };
+    return result;
+  }
   const ip = source === 'freeipapi' ? data.ipAddress : data.ip;
-  if (data.error || typeof ip !== 'string') throw new Error('IP 服务未返回可用的查询结果，请稍后重试。');
+  if (data.error || (source === 'ipwho' && data.success !== true) || typeof ip !== 'string') throw new Error('IP 服务未返回可用的查询结果，请稍后重试。');
   // 校验服务返回的地址，空值或非公网地址都不能作为成功结果。
   const normalizedIp = normalizePublicIp(ip);
   // 各服务的归属信息字段不同；仅展示所需数据，不把额外属性写入界面。
+  if (source === 'ipwho') {
+    return {
+      ip: normalizedIp,
+      country: readableField(data.country),
+      region: readableField(data.region),
+      city: readableField(data.city),
+      company: readableField(data.connection?.isp || data.connection?.org),
+      asn: readableField(formatAsn(data.connection?.asn, data.connection?.org)),
+      timezone: readableField(data.timezone?.id)
+    };
+  }
   if (source === 'freeipapi') {
     return {
       ip: normalizedIp,
@@ -237,6 +276,12 @@ export function lookupSourceKeys(sources, source = 'auto') {
   return [source];
 }
 
+/** 不假设浏览器语言等于网络位置，让用户按实际网络选择国内或海外优先。 */
+export function lookupIpSourceKeys(source = 'auto') {
+  if (source === 'auto-overseas') return ['ipwho', 'ipsb', 'freeipapi', 'ipapi', 'ip258', 'i5p'];
+  return lookupSourceKeys(IP_SOURCES, source);
+}
+
 async function lookupFromSources(sources, keys, buildUrl, parseResult, options) {
   const { signal, fetchImpl, onAttempt, timeoutMs = keys.length > 1 ? 6500 : 12000 } = options;
   const errors = [];
@@ -259,12 +304,17 @@ async function lookupFromSources(sources, keys, buildUrl, parseResult, options) 
 /** 仅接受单个公开 IP（空值表示当前出口），不会向目标地址直接发起请求。 */
 export function lookupIp(ip = '', source = 'auto', options = {}) {
   const address = ip === '' ? '' : normalizePublicIp(ip);
-  const keys = lookupSourceKeys(IP_SOURCES, source);
+  const keys = lookupIpSourceKeys(source);
   return lookupFromSources(IP_SOURCES, keys, key => buildIpLookupUrl(address, key), (data, key) => {
     const result = parseIpLookup(data, key);
     if (address && result.ip !== address) throw new Error('IP 服务返回的地址与查询地址不一致。');
+    // 免费服务可能省略部分字段，保留有效归属地；仅有 IP 回显却没有任何归属信息时才尝试下一源。
+    if ([result.country, result.region, result.city, result.company, result.asn].every(value => value === '—')) {
+      throw new Error('IP 服务未提供归属信息，可切换其他查询服务。');
+    }
     return result;
-  }, options);
+  // 自动查询单源等待 5 秒，避免不可达的服务长时间阻塞；手动查询仍允许 12 秒。
+  }, { ...options, timeoutMs: options.timeoutMs ?? (keys.length > 1 ? 5000 : 12000) });
 }
 
 /** NXDOMAIN/NOERROR（无记录也算）是完整应答；仅 SERVFAIL/REFUSED 在自动模式继续备用服务。 */

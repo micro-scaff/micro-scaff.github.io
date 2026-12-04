@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
   normalizePublicIp, normalizeDnsName, buildIpLookupUrl, buildDnsLookupUrl,
-  parseIpLookup, parseDnsLookup, fetchLookupJson, lookupIp, lookupDns
+  parseIpLookup, parseDnsLookup, fetchLookupJson, lookupIp, lookupDns, lookupIpSourceKeys
 } from '../../.vitepress/theme/toolbox/network-lookup.mjs';
 
 test('IP lookup supports one public IPv4 or IPv6 address or the current address', () => {
@@ -18,7 +18,25 @@ test('IP lookup supports one public IPv4 or IPv6 address or the current address'
   const free = new URL(buildIpLookupUrl('2606:4700::1111', 'freeipapi'));
   assert.equal(free.origin, 'https://free.freeipapi.com');
   assert.equal(decodeURIComponent(free.pathname), '/api/v1/json/2606:4700::1111');
+  assert.equal(buildIpLookupUrl('', 'ip258'), 'https://ip258.cn/api/ip_api.php');
+  assert.equal(buildIpLookupUrl('8.8.8.8', 'ip258'), 'https://ip258.cn/api/ip_api.php?ip=8.8.8.8');
+  assert.equal(new URL(buildIpLookupUrl('2606:4700::1111', 'ip258')).searchParams.get('ip'), '2606:4700::1111');
+  assert.equal(buildIpLookupUrl('', 'i5p'), 'https://www.i5p.com/api/myip');
+  assert.equal(buildIpLookupUrl('8.8.8.8', 'i5p'), 'https://www.i5p.com/api/ip?ip=8.8.8.8');
+  assert.equal(buildIpLookupUrl('', 'ipwho'), 'https://ipwho.is/');
+  assert.equal(buildIpLookupUrl('8.8.8.8', 'ipwho'), 'https://ipwho.is/8.8.8.8');
+  assert.equal(decodeURIComponent(new URL(buildIpLookupUrl('2606:4700::1111', 'ipwho')).pathname), '/2606:4700::1111');
   assert.throws(() => buildIpLookupUrl('8.8.8.8', 'invalid'), /IP 服务/);
+});
+
+test('国内/海外自动模式覆盖相同服务，无重复请求，手动模式只选择指定服务', () => {
+  const domestic = lookupIpSourceKeys('auto');
+  const overseas = lookupIpSourceKeys('auto-overseas');
+  assert.deepEqual(domestic, ['ip258', 'i5p', 'ipwho', 'ipsb', 'freeipapi', 'ipapi']);
+  assert.deepEqual(overseas, ['ipwho', 'ipsb', 'freeipapi', 'ipapi', 'ip258', 'i5p']);
+  assert.deepEqual(new Set(domestic), new Set(overseas));
+  assert.equal(new Set(domestic).size, domestic.length);
+  assert.deepEqual(lookupIpSourceKeys('ip258'), ['ip258']);
 });
 
 test('malformed, private, reserved and multiple IP inputs fail before network requests', () => {
@@ -59,6 +77,26 @@ test('alternative IP providers map their documented response shapes without inve
     company: 'Cloudflare, Inc.', asn: 'AS13335 Cloudflare, Inc.', timezone: '—'
   });
   assert.throws(() => parseIpLookup({ ipAddress: '127.0.0.1' }, 'freeipapi'), /公网/);
+});
+
+test('中文 IP 服务允许免费接口缺失字段并校验业务状态码', () => {
+  assert.deepEqual(parseIpLookup({ code: 200, data: { ip: '8.8.8.8', country: '美国', prov: '加利福尼亚州', city: '山景城' } }, 'ip258'), {
+    ip: '8.8.8.8', country: '美国', region: '加利福尼亚州', city: '山景城', company: '—', asn: '—', timezone: '—'
+  });
+  assert.deepEqual(parseIpLookup({ code: '0', data: { ip: '8.8.8.8', country: '美国', province: '加利福尼亚州', city: '山景城', isp: 'Google LLC', asn: 'AS15169', as_name: 'Google LLC' } }, 'i5p'), {
+    ip: '8.8.8.8', country: '美国', region: '加利福尼亚州', city: '山景城', company: 'Google LLC', asn: 'AS15169 Google LLC', timezone: '—'
+  });
+  assert.throws(() => parseIpLookup({ code: 429, data: {} }, 'ip258'), /频率限制/);
+  assert.throws(() => parseIpLookup({ code: 403, data: {} }, 'ip258'), /限制/);
+  assert.throws(() => parseIpLookup({ code: null, data: { ip: '8.8.8.8' } }, 'i5p'), /未返回/);
+  assert.throws(() => parseIpLookup({ code: 200, data: { ip: '10.0.0.1' } }, 'ip258'), /公网/);
+});
+
+test('IPWhois 使用嵌套运营商/ASN/时区，并拒绝业务失败响应', () => {
+  assert.deepEqual(parseIpLookup({ success: true, ip: '8.8.8.8', country: 'United States', region: 'California', city: 'Mountain View', connection: { isp: 'Google LLC', asn: 15169, org: 'Google LLC' }, timezone: { id: 'America/Los_Angeles' } }, 'ipwho'), {
+    ip: '8.8.8.8', country: 'United States', region: 'California', city: 'Mountain View', company: 'Google LLC', asn: 'AS15169 Google LLC', timezone: 'America/Los_Angeles'
+  });
+  assert.throws(() => parseIpLookup({ success: false, ip: '8.8.8.8' }, 'ipwho'), /未返回/);
 });
 
 test('invalid DNS input and obvious internal names are not sent to public resolvers', () => {
@@ -149,15 +187,39 @@ test('explicit automatic IP selection fails over once per disclosed service and 
     fetchImpl: async url => {
       urls.push(url);
       if (urls.length === 1) throw new Error('network');
-      return { ok: true, json: async () => ({ ipAddress: '8.8.8.8', countryName: 'United States' }) };
+      return { ok: true, json: async () => ({ code: 0, data: { ip: '8.8.8.8', country: '美国' } }) };
     }
   });
-  assert.deepEqual(urls, ['https://api.ip.sb/geoip/8.8.8.8', 'https://free.freeipapi.com/api/v1/json/8.8.8.8']);
-  assert.equal(response.source, 'freeipapi');
+  assert.deepEqual(urls, ['https://ip258.cn/api/ip_api.php?ip=8.8.8.8', 'https://www.i5p.com/api/ip?ip=8.8.8.8']);
+  assert.equal(response.source, 'i5p');
   assert.equal(response.attempts, 2);
   assert.equal(response.result.ip, '8.8.8.8');
   assert.equal(progress.length, 2);
-  assert.deepEqual(progress.map(({ index, total }) => [index, total]), [[1, 3], [2, 3]]);
+  assert.deepEqual(progress.map(({ index, total }) => [index, total]), [[1, 6], [2, 6]]);
+});
+
+test('自动模式跨国内和海外服务回退，拒绝错误 IP 或仅回显 IP 的结果', async () => {
+  const hosts = [];
+  const response = await lookupIp('8.8.8.8', 'auto', { fetchImpl: async url => {
+    hosts.push(new URL(url).host);
+    if (hosts.length === 1) return { ok: true, json: async () => ({ code: 200, data: { ip: '8.8.8.8' } }) };
+    if (hosts.length === 2) return { ok: true, json: async () => ({ code: 0, data: { ip: '1.1.1.1', country: 'Australia' } }) };
+    return { ok: true, json: async () => ({ success: true, ip: '8.8.8.8', country: 'United States' }) };
+  } });
+  assert.deepEqual(hosts, ['ip258.cn', 'www.i5p.com', 'ipwho.is']);
+  assert.equal(response.source, 'ipwho');
+  assert.equal(response.attempts, 3);
+});
+
+test('海外优先先请求海外服务，查询当前 IP 不传固定地址', async () => {
+  const urls = [];
+  const response = await lookupIp('', 'auto-overseas', { fetchImpl: async url => {
+    urls.push(url);
+    return { ok: true, json: async () => ({ success: true, ip: '8.8.8.8', country: 'United States' }) };
+  } });
+  assert.deepEqual(urls, ['https://ipwho.is/']);
+  assert.equal(response.source, 'ipwho');
+  assert.equal(response.result.ip, '8.8.8.8');
 });
 
 test('a manually selected provider never falls back; different provider failures are identifiable', async () => {
@@ -166,8 +228,8 @@ test('a manually selected provider never falls back; different provider failures
   assert.equal(calls, 1);
   await assert.rejects(lookupIp('8.8.8.8', 'auto', {
     fetchImpl: async () => { calls++; return { ok: false, status: 503 }; }
-  }), /IP\.SB.*HTTP 503.*Free IP API.*HTTP 503.*ipapi\.is.*HTTP 503/);
-  assert.equal(calls, 4);
+  }), /IP258.*HTTP 503.*I5P.*HTTP 503.*IPWhois.*HTTP 503.*IP\.SB.*HTTP 503.*Free IP API.*HTTP 503.*ipapi\.is.*HTTP 503/);
+  assert.equal(calls, 7);
 });
 
 test('automatic DNS lookup retries a different provider after a transport error, not after a valid negative answer', async () => {

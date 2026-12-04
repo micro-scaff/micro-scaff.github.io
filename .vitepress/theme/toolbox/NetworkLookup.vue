@@ -7,10 +7,10 @@ import { computed, onBeforeUnmount, ref } from 'vue';
 import UiSelect from '../UiSelect.vue';
 import {
   IP_SOURCES, DNS_SOURCES, DNS_TYPES,
-  normalizePublicIp, normalizeDnsName, lookupIp, lookupDns, parseIpLookup, parseDnsLookup
+  normalizePublicIp, normalizeDnsName, lookupIp, lookupDns, lookupIpSourceKeys, parseIpLookup, parseDnsLookup
 } from './network-lookup.mjs';
 
-type QuerySource = 'auto' | keyof typeof IP_SOURCES | keyof typeof DNS_SOURCES;
+type QuerySource = 'auto' | 'auto-overseas' | keyof typeof IP_SOURCES | keyof typeof DNS_SOURCES;
 const props = defineProps<{ kind: 'ip' | 'dns' }>();
 const emit = defineEmits<{ copy: [value: string] }>();
 const isIp = computed(() => props.kind === 'ip');
@@ -22,12 +22,17 @@ const source = ref<QuerySource>('auto');
 const sources = computed(() => Object.entries(isIp.value ? IP_SOURCES : DNS_SOURCES));
 const recordTypeOptions = DNS_TYPES.map(value => ({ value, label: value }));
 const providerOptions = computed(() => [
-  { value: 'auto', label: '自动选择' },
+  { value: 'auto', label: isIp.value ? '自动选择（国内优先）' : '自动选择' },
+  ...(isIp.value ? [{ value: 'auto-overseas', label: '自动选择（海外优先）' }] : []),
   ...sources.value.map(([value, resolver]) => ({ value, label: resolver.name }))
 ]);
 const providerLabel = computed(() => isIp.value ? 'IP 服务' : 'DNS 服务');
 const providerId = computed(() => `network-${props.kind}-source`);
-const selectedProviders = computed(() => source.value === 'auto' ? sources.value : sources.value.filter(([key]) => key === source.value));
+const automaticSource = computed(() => source.value === 'auto' || source.value === 'auto-overseas');
+// 提示面板使用与实际查询相同的顺序，避免用户选择海外优先后仍展示国内服务在前。
+const selectedProviders = computed(() => isIp.value
+  ? lookupIpSourceKeys(source.value).map(key => [key, IP_SOURCES[key as keyof typeof IP_SOURCES]] as const)
+  : source.value === 'auto' ? sources.value : sources.value.filter(([key]) => key === source.value));
 const requestProgress = ref('');
 const busy = ref(false);
 const error = ref('');
@@ -131,7 +136,7 @@ async function run(currentIp = false) {
     }
   } catch (err) {
     if (id !== requestId) return;
-    queryProvider.value = querySource === 'auto' ? '自动选择' : queryProvider.value;
+    queryProvider.value = automaticSource.value ? (providerOptions.value.find(option => option.value === querySource)?.label || '自动选择') : queryProvider.value;
     error.value = err instanceof Error ? err.message : '查询失败，请稍后重试。';
   } finally {
     if (id === requestId) {
@@ -174,10 +179,11 @@ onBeforeUnmount(() => {
         <strong>按需联网查询</strong>
         <p v-if="isIp">点击查询才会向所选服务发送请求，服务方会收到您的公网 IP 及指定查询的 IP。结果仅提供近似归属信息。</p>
         <p v-else>点击查询才会向所选 DNS 服务发送域名及记录类型，服务方会收到您的公网 IP。请勿输入内部或敏感域名。</p>
-        <p v-if="source === 'auto'">自动选择将按下列顺序尝试服务，成功后立即停止；也可以手动指定服务。免费服务可能受网络及频率限制。</p>
+        <p v-if="automaticSource">自动选择将按下列顺序尝试服务，成功后立即停止；也可以手动指定服务。免费服务可能受网络及频率限制。</p>
+        <p v-if="isIp">国内优先适合大陆直连网络；海外优先适合海外网络。查询我的 IP 显示所选服务看到的公网出口，代理分流时可能与其他服务不同。</p>
         <div class="network-provider-links">
-          <span>{{ source === 'auto' ? '尝试顺序：' : '数据来源：' }}</span>
-          <a v-for="([key, provider], index) in selectedProviders" :key="key" :href="provider.documentation" target="_blank" rel="noopener noreferrer"><span v-if="source === 'auto'">{{ index + 1 }}. </span>{{ provider.name }}<span class="network-new-window">（新窗口）</span></a>
+          <span>{{ automaticSource ? '尝试顺序：' : '数据来源：' }}</span>
+          <a v-for="([key, provider], index) in selectedProviders" :key="key" :href="provider.documentation" target="_blank" rel="noopener noreferrer"><span v-if="automaticSource">{{ index + 1 }}. </span>{{ provider.name }}<span class="network-new-window">（新窗口）</span></a>
         </div>
       </div>
     </div>
@@ -256,7 +262,7 @@ onBeforeUnmount(() => {
         <strong>{{ busy ? requestProgress || '正在等待服务响应' : error ? '暂无可用结果' : '等待查询' }}</strong>
         <span>{{ busy ? '您可以取消查询，超时后将自动停止。' : isIp ? '查询后会显示公网 IP 及近似归属信息。' : '查询后会显示所选类型的 DNS 应答记录。' }}</span>
       </div>
-      <p v-if="ipResult" class="network-hint">归属信息依赖第三方 IP 数据库，不代表精确物理位置。</p>
+      <p v-if="ipResult" class="network-hint">归属信息依赖第三方 IP 数据库，不代表精确物理位置。— 表示该服务未提供字段，可手动切换其他服务补充。</p>
     </section>
   </div>
 </template>
