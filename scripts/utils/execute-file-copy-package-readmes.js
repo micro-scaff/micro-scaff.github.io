@@ -1,3 +1,4 @@
+import { registerDocument } from "./document-catalog.js";
 import fs from "fs";
 import path from "path";
 import { packageJsonFileName, readmeFileName } from "./execute-file-copy-constants.js";
@@ -27,6 +28,7 @@ function copyReadmeFile(readmePath, outputDir, packageName, outputSegments = [])
     recursive: true
   });
   fs.writeFileSync(targetFilePath, content);
+  registerDocument(readmePath, targetFilePath);
 }
 
 function collectPackageDirs(entryDir) {

@@ -1,0 +1,67 @@
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { execFileSync } from 'node:child_process';
+import { test } from 'node:test';
+import MiniSearch from 'minisearch';
+import { registerDocument, writeDocumentCatalog } from '../utils/document-catalog.js';
+import { tokenizeDocumentation } from '../../.vitepress/search.ts';
+
+test('文档目录保留源文件更新日期，不再生成面包屑概览页', () => {
+  const fixture = fs.mkdtempSync(path.join(os.tmpdir(), 'micro-scaff-discovery-'));
+  try {
+    const repo = path.join(fixture, 'repo');
+    const site = path.join(fixture, 'site');
+    fs.mkdirSync(repo);
+    execFileSync('git', ['init', '-q', repo]);
+    const git = args => execFileSync('git', ['-C', repo, ...args], { stdio: 'pipe', env: { ...process.env, GIT_AUTHOR_DATE: '2025-01-02T12:00:00+08:00', GIT_COMMITTER_DATE: '2025-01-02T12:00:00+08:00' } });
+    for (const [file, content] of [['learn/工程化/Webpack.md', '# 一、构建流程\n正文'], ['learn/工程化/README.md', '# 工程化概览'], ['learn/未提交.md', '# 新文章'], ['learn/myindex.md', '# 边界文件名']]) {
+      const source = path.join(repo, file);
+      const target = path.join(site, 'src', file);
+      fs.mkdirSync(path.dirname(source), { recursive: true });
+      fs.mkdirSync(path.dirname(target), { recursive: true });
+      fs.writeFileSync(source, content);
+      fs.writeFileSync(target, content);
+      registerDocument(source, target);
+    }
+    git(['add', 'learn/工程化']);
+    git(['-c', 'user.name=Test', '-c', 'user.email=test@example.com', 'commit', '-qm', 'docs']);
+    writeDocumentCatalog(site);
+    const catalog = JSON.parse(fs.readFileSync(path.join(site, '.vitepress/generated/documents.json')));
+    assert.equal(catalog.documents.find(doc => doc.relative.endsWith('Webpack.md')).title, 'Webpack');
+    assert.equal(catalog.documents.find(doc => doc.relative.endsWith('Webpack.md')).updated, '2025-01-02T12:00:00+08:00');
+    assert.equal(catalog.documents.find(doc => doc.relative.endsWith('未提交.md')).updated, null);
+    assert.equal(catalog.documents.find(doc => doc.relative.endsWith('myindex.md')).url, '/learn/myindex.html');
+    assert.equal(fs.readFileSync(path.join(site, 'src/learn/工程化/README.md'), 'utf8'), '# 工程化概览');
+    assert.ok(!fs.existsSync(path.join(site, 'src/learn/工程化/index.md')));
+    assert.ok(!fs.existsSync(path.join(site, 'src/learn/index.md')));
+    assert.ok(!('parents' in catalog));
+    const home = JSON.parse(fs.readFileSync(path.join(site, '.vitepress/generated/homepage.json')));
+    assert.ok(home.recent.every(doc => doc.updated));
+  } finally { fs.rmSync(fixture, { recursive: true, force: true }); }
+});
+
+test('中文及英文关键词能命中文档标题和正文', () => {
+  const index = new MiniSearch({ fields: ['title', 'text'], tokenize: tokenizeDocumentation });
+  index.addAll([
+    { id: 'webpack', title: 'Webpack 构建流程', text: 'Loader 负责转换模块内容。' },
+    { id: 'performance', title: '性能优化', text: '首屏加载可以通过缓存和图片压缩改善。' }
+  ]);
+  for (const [query, id] of [['Webpack', 'webpack'], ['构建', 'webpack'], ['转换', 'webpack'], ['图片', 'performance'], ['首屏', 'performance']]) {
+    assert.equal(index.search(query)[0]?.id, id, query);
+  }
+});
+
+test('每个被搜索收录的文档分区都有非空侧边栏', async () => {
+  const { default: createConfig } = await import('../../.vitepress/config.mts');
+  const { themeConfig } = await createConfig();
+  const catalog = JSON.parse(fs.readFileSync('.vitepress/generated/documents.json', 'utf8'));
+  const sidebar = themeConfig.sidebar;
+  for (const doc of catalog.documents) {
+    const prefix = Object.keys(sidebar).find(prefix => ('/' + doc.relative).startsWith(prefix));
+    assert.ok(prefix, `缺少侧边栏分区：${doc.relative}`);
+    assert.ok(sidebar[prefix].length, `侧边栏为空：${doc.relative}`);
+  }
+  assert.ok(sidebar['/interview-files/']?.length, '面试资料搜索结果必须保留左侧目录');
+});

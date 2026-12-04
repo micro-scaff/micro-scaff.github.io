@@ -9,11 +9,12 @@ export const directorySnapshotPath = path.resolve(import.meta.dirname, "../gener
  * 配置静态导入此 JSON，Vite 会在它更新后重载配置，而不会缓存清空 src 时的空菜单。
  */
 export async function writeDirectorySnapshot() {
-  const [microTools, learn] = await Promise.all([
+  const [microTools, learn, interview] = await Promise.all([
     createDirectoryMenu({ root: "src/micro-tools", text: "Micro Tools" }),
-    createDirectoryMenu({ root: "src/learn", text: "Learn" })
+    createDirectoryMenu({ root: "src/learn", text: "Learn" }),
+    createDirectoryMenu({ root: "src/interview-files", text: "面试资料" })
   ]);
-  const content = JSON.stringify({ microTools, learn }, null, 2) + "\n";
+  const content = JSON.stringify({ microTools, learn, interview }, null, 2) + "\n";
   fs.mkdirSync(path.dirname(directorySnapshotPath), { recursive: true });
   const temporaryPath = `${directorySnapshotPath}.tmp`;
   fs.writeFileSync(temporaryPath, content);

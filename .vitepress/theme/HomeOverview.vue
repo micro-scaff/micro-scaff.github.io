@@ -1,5 +1,10 @@
 <script setup lang="ts">
 import { withBase } from "vitepress";
+import UiIcon from "./UiIcon.vue";
+import homepage from "../generated/homepage.json";
+
+const icons = ["tools", "book", "layers", "project", "agent"];
+const formatDate = (date: string) => new Intl.DateTimeFormat("zh-CN", { timeZone: "Asia/Shanghai", year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date(date));
 
 const entries = [
   {
@@ -40,7 +45,7 @@ const entries = [
     <section aria-labelledby="home-explore-title">
       <div class="home-section-heading">
         <div>
-          <p class="home-eyebrow">EXPLORE THE KNOWLEDGE BASE</p>
+          <p class="home-eyebrow">探索知识库</p>
           <h2 id="home-explore-title">从这里开始探索</h2>
         </div>
         <p>沉淀经验，连接知识，回到实践。</p>
@@ -54,10 +59,8 @@ const entries = [
           :aria-labelledby="`home-entry-${index}`"
         >
           <div class="home-card-top" aria-hidden="true">
-            <span class="home-card-number">0{{ index + 1 }}</span>
-            <svg class="home-card-arrow" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5">
-              <path d="M5 12h14M13 6l6 6-6 6" stroke-linecap="round" stroke-linejoin="round" />
-            </svg>
+            <span class="home-category-marker"><UiIcon :name="icons[index]" /><span class="home-card-number">{{ String(index + 1).padStart(2, '0') }}</span></span>
+            <UiIcon class="home-card-arrow" name="arrow" />
           </div>
           <h3 :id="`home-entry-${index}`">{{ entry.title }}</h3>
           <p>{{ entry.description }}</p>
@@ -65,6 +68,26 @@ const entries = [
         </a>
       </div>
     </section>
+    <div class="home-reading-grid">
+      <section class="home-reading-panel" aria-labelledby="featured-title">
+        <div class="home-reading-heading"><UiIcon name="book" /><h2 id="featured-title">精选文档</h2><span>推荐阅读</span></div>
+        <a v-for="(doc, index) in homepage.featured" :key="doc.url" :href="withBase(doc.url)" class="home-document-link">
+          <span class="home-document-number" aria-hidden="true">{{ String(index + 1).padStart(2, '0') }}</span>
+          <span class="home-document-copy"><span class="home-document-title">{{ doc.title }}</span><span class="home-document-section">{{ doc.section }}</span></span>
+          <UiIcon name="arrow" :size="16" />
+        </a>
+        <p v-if="!homepage.featured.length" class="home-document-empty">精选文档正在整理中。</p>
+      </section>
+      <section class="home-reading-panel" aria-labelledby="recent-title">
+        <div class="home-reading-heading"><UiIcon name="clock" /><h2 id="recent-title">最近更新</h2><span>源文档提交记录</span></div>
+        <a v-for="doc in homepage.recent" :key="doc.url" :href="withBase(doc.url)" class="home-document-link">
+          <UiIcon name="file" :size="18" />
+          <span class="home-document-copy"><span class="home-document-title">{{ doc.title }}</span><span class="home-document-section">{{ doc.section }}</span></span>
+          <time v-if="doc.updated" :datetime="doc.updated">{{ formatDate(doc.updated) }}</time>
+        </a>
+        <p v-if="!homepage.recent.length" class="home-document-empty">暂无可用的文档更新记录。</p>
+      </section>
+    </div>
     <section class="home-about" aria-labelledby="home-about-title">
       <h2 id="home-about-title">让经验成为下一次的起点。</h2>
       <div>

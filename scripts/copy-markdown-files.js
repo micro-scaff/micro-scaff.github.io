@@ -28,6 +28,7 @@
  * - 普通文件模式下可选，用于把单个复制文件输出为指定文件名。
  */
 import fs from "fs";
+import { writeDocumentCatalog } from "./utils/document-catalog.js";
 import path from "path";
 import { fileURLToPath } from "url";
 
@@ -99,4 +100,5 @@ copyAttachments(path.join(projectRoot, "src"));
 
 // 最后更新菜单快照：开发服务只会读取完整目录，并在此文件更新后重载配置。
 const { writeDirectorySnapshot } = await import("../.vitepress/menu/directory-snapshot.ts");
+writeDocumentCatalog(projectRoot);
 await writeDirectorySnapshot();

@@ -4,10 +4,12 @@ import type {
 } from "vitepress";
 import { defineConfig } from "vitepress";
 import path from "node:path";
+import { tokenizeDocumentation } from "./search.ts";
 
 import {
   menuMicroTools,
   menuLearn,
+  menuInterview,
   menuProject,
   menuExternalLink
 } from "./menu/index.ts";
@@ -61,6 +63,7 @@ const config = async (): Promise<UserConfig<ThemeConfig>> => {
   const dev = await menuMicroTools();
   const learn = await menuLearn();
   const project = menuProject();
+  const interview = menuInterview();
   const externalLink = menuExternalLink();
 
   const nav: DefaultTheme.NavItem[] = [];
@@ -69,12 +72,14 @@ const config = async (): Promise<UserConfig<ThemeConfig>> => {
   applyMenuRules([
     dev,
     learn,
+    interview,
     project
   ], nav, sidebar);
 
   nav.push(externalLink);
 
   return defineConfig<ThemeConfig>({
+    lang: "zh-CN",
     title: "Micro Scaff",
     description: "Micro Scaff",
     // src 只是文档源码目录，不应出现在最终访问地址中。
@@ -151,6 +156,43 @@ const config = async (): Promise<UserConfig<ThemeConfig>> => {
     ],
     themeConfig: {
       buildTime,
+      sidebarMenuLabel: "文档菜单",
+      returnToTopLabel: "返回顶部",
+      navMenuLabel: "主导航",
+      mobileMenuLabel: "打开主菜单",
+      extraMenuLabel: "更多选项",
+      skipToContentLabel: "跳转到正文",
+      darkModeSwitchLabel: "外观主题",
+      lightModeSwitchTitle: "切换到浅色主题",
+      darkModeSwitchTitle: "切换到深色主题",
+      langMenuLabel: "切换语言",
+      notFound: {
+        title: "页面不存在",
+        quote: "这个页面可能已移动，请返回首页或使用搜索查找文档。",
+        linkLabel: "返回首页",
+        linkText: "返回首页"
+      },
+      search: {
+        provider: "local",
+        options: {
+          detailedView: true,
+          miniSearch: { options: { tokenize: tokenizeDocumentation } },
+          translations: {
+            button: { buttonText: "搜索文档", buttonAriaLabel: "搜索文档标题和正文" },
+            modal: {
+              displayDetails: "显示正文摘要",
+              resetButtonTitle: "清空搜索",
+              backButtonTitle: "关闭搜索",
+              noResultsText: "没有找到相关内容，请尝试其他关键词",
+              footer: {
+                selectText: "打开结果", selectKeyAriaLabel: "回车键",
+                navigateText: "切换结果", navigateUpKeyAriaLabel: "向上键",
+                navigateDownKeyAriaLabel: "向下键", closeText: "关闭搜索", closeKeyAriaLabel: "退出键"
+              }
+            }
+          }
+        }
+      },
       logo: "/favicon.svg",
       nav,
       sidebar,

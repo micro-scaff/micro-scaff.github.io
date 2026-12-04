@@ -5,8 +5,10 @@ import DefaultTheme from "vitepress/theme";
 import { useData } from "vitepress";
 import ImageViewer from "./ImageViewer.vue";
 import HeroLogo from "./HeroLogo.vue";
-import DocBreadcrumb from "./DocBreadcrumb.vue";
 import OutlineTooltip from "./OutlineTooltip.vue";
+import { useSearchHighlight } from "./use-search-highlight";
+
+useSearchHighlight();
 
 const { Layout } = DefaultTheme;
 const { frontmatter, theme } = useData<DefaultThemeTypes.Config & { buildTime: string }>();
@@ -16,9 +18,6 @@ const { frontmatter, theme } = useData<DefaultThemeTypes.Config & { buildTime: s
   <Layout>
     <template #home-hero-info-before>
       <p class="home-hero-kicker"><span aria-hidden="true"></span> 开发、记录、持续构建</p>
-    </template>
-    <template #doc-before>
-      <DocBreadcrumb />
     </template>
     <template #home-hero-image>
       <HeroLogo />

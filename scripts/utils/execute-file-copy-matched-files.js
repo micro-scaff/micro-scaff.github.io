@@ -1,3 +1,4 @@
+import { registerDocument } from "./document-catalog.js";
 import fs from "fs";
 import path from "path";
 import { matchFile, shouldIgnore } from "./execute-file-copy-matchers.js";
@@ -48,6 +49,7 @@ export function copyMatchedFiles(entryDir, outputDir, file, ignore = [], targetF
         recursive: true
       });
       fs.copyFileSync(sourcePath, targetFilePath);
+      registerDocument(sourcePath, targetFilePath);
     });
   }
 

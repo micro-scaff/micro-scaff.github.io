@@ -1,3 +1,4 @@
+import { registerDocument } from "./utils/document-catalog.js";
 import fs from "fs";
 import path from "path";
 import { fileURLToPath } from "url";
@@ -234,6 +235,7 @@ export default function copyProjectDocs() {
       });
 
       if (file.kind === "document") {
+        registerDocument(sourcePath, targetPath);
         const content = fs.readFileSync(sourcePath, "utf8");
         fs.writeFileSync(
           targetPath,
