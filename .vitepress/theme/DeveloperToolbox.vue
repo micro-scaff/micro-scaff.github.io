@@ -1,32 +1,139 @@
 <script setup lang="ts">
-import { computed, onBeforeUnmount, ref, watch } from 'vue';
-import SafeMarkdown from './toolbox/SafeMarkdown.vue';
+import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue';
+import MarkdownWorkspace from './toolbox/MarkdownWorkspace.vue';
+import DiffWorkspace from './toolbox/DiffWorkspace.vue';
+import UrlQueryWorkspace from './toolbox/UrlQueryWorkspace.vue';
+import CommonTools from './toolbox/CommonTools.vue';
 import {
-  MAX_TEXT_LENGTH, MAX_ENCODED_TEXT_LENGTH, MAX_MARKDOWN_LENGTH,
-  transformJson, dateFromTimestamp, dateFromText, describeDate,
+  MAX_TEXT_LENGTH, MAX_ENCODED_TEXT_LENGTH,
+  transformJson, dateFromTimestamp, dateFromText, describeDate, formatDateInput,
   convertColor, transformEncoding
 } from './toolbox/utilities.mjs';
 import { MAX_REGEX_PATTERN, MAX_REGEX_TEXT, MAX_REGEX_RESULTS, highlightRegex } from './toolbox/regex.mjs';
 
-type ToolId = 'json' | 'date' | 'color' | 'encoding' | 'regex' | 'markdown';
+type ToolId = 'json' | 'date' | 'color' | 'encoding' | 'regex' | 'markdown' | 'diff' | 'common';
 type Notice = { kind: 'success' | 'error'; text: string };
 type RegexMatch = { text: string; index: number; length: number; groups: (string | null)[]; captureCount: number };
 const tools: { id: ToolId; name: string; description: string; icon: string }[] = [
   { id: 'json', name: 'JSON 格式化', description: '美化、压缩与语法校验', icon: 'M9 3H7a2 2 0 0 0-2 2v4a3 3 0 0 1-3 3 3 3 0 0 1 3 3v4a2 2 0 0 0 2 2h2m6-18h2a2 2 0 0 1 2 2v4a3 3 0 0 0 3 3 3 3 0 0 0-3 3v4a2 2 0 0 1-2 2h-2' },
-  { id: 'date', name: '时间戳转换', description: '秒、毫秒与本地 / UTC 时间', icon: 'M12 8v5l3 2M22 12a10 10 0 1 1-20 0 10 10 0 0 1 20 0Z' },
+  { id: 'diff', name: 'JSON / 代码对比', description: '双栏差异、逐行标记与结构对比', icon: 'M3 4h18v16H3zM12 4v16M5.5 9h4m5 3h4m-2-2v4M5.5 15h4' },
+  { id: 'date', name: '日期时间', description: '秒、毫秒与本地 / UTC 时间', icon: 'M12 8v5l3 2M22 12a10 10 0 1 1-20 0 10 10 0 0 1 20 0Z' },
   { id: 'color', name: '颜色转换', description: 'HEX、RGB、HSL 转换与取色', icon: 'M21 12a9 9 0 1 0-9 9h2a2 2 0 0 0 0-4h-1a2 2 0 0 1 0-4h6a2 2 0 0 0 2-1ZM7.5 11h.01M11 6.5h.01m5 2h.01M7 15h.01' },
-  { id: 'encoding', name: '编码转换', description: 'URL 与 UTF-8 Base64 编解码', icon: 'm8 6-5 6 5 6m8-12 5 6-5 6m-2-14-4 16' },
+  { id: 'encoding', name: '编码与 URL', description: '编解码、URL 参数解析与编辑', icon: 'm8 6-5 6 5 6m8-12 5 6-5 6m-2-14-4 16' },
   { id: 'regex', name: '正则测试', description: '匹配位置、捕获组及标志位', icon: 'M3 3v18h18M7 11h.01M15 4v12m-5-9 10 6m0-6-10 6' },
-  { id: 'markdown', name: 'Markdown 预览', description: '实时编辑与安全渲染', icon: 'M3 6h18v12H3V6Zm3 9V9l3 3 3-3v6m4-5v5m-2-2 2 2 2-2' }
+  { id: 'markdown', name: 'Markdown 预览', description: '本地记事、实时预览与文件导出', icon: 'M3 6h18v12H3V6Zm3 9V9l3 3 3-3v6m4-5v5m-2-2 2 2 2-2' },
+  { id: 'common', name: '常用工具集', description: 'IP 查询、DNS 查询与文本处理', icon: 'M3 7h18v13H3zM8 7V4h8v3M3 12h18M10 11v3h4v-3' }
 ];
 const active = ref<ToolId>('json');
+const markdownVisited = ref(false);
+const diffVisited = ref(false);
+const urlVisited = ref(false);
+const commonVisited = ref(false);
 const currentTool = computed(() => tools.find(tool => tool.id === active.value)!);
+const canFullscreen = computed(() => ['json', 'markdown', 'diff', 'common'].includes(active.value));
+const panel = ref<HTMLElement | null>(null);
+const nativeFullscreen = ref(false);
+const viewportFullscreen = ref(false);
+const fullscreenPending = ref(false);
+const fullscreen = computed(() => nativeFullscreen.value || viewportFullscreen.value);
+let savedOverflow: { root: string; body: string } | undefined;
+let mounted = false;
 const notice = ref<Notice | null>(null);
 const clipboardNotice = ref<Notice | null>(null);
 function show(kind: Notice['kind'], text: string) { notice.value = { kind, text }; }
 function fail(error: unknown) { show('error', error instanceof Error ? error.message : '操作失败，请检查输入。'); }
 function resetFeedback() { notice.value = null; clipboardNotice.value = null; }
 watch(active, resetFeedback);
+
+function syncFullscreen() {
+  nativeFullscreen.value = !!panel.value && document.fullscreenElement === panel.value;
+}
+
+// Browsers without the element Fullscreen API (including some mobile browsers)
+// still get a viewport-sized editor, without remounting the current draft.
+function enterViewportFullscreen() {
+  if (!mounted || !canFullscreen.value || viewportFullscreen.value) return;
+  savedOverflow = { root: document.documentElement.style.overflow, body: document.body.style.overflow };
+  document.documentElement.style.overflow = 'hidden';
+  document.body.style.overflow = 'hidden';
+  viewportFullscreen.value = true;
+}
+
+function exitViewportFullscreen() {
+  viewportFullscreen.value = false;
+  if (savedOverflow) {
+    document.documentElement.style.overflow = savedOverflow.root;
+    document.body.style.overflow = savedOverflow.body;
+    savedOverflow = undefined;
+  }
+}
+
+async function exitFullscreen() {
+  if (viewportFullscreen.value) exitViewportFullscreen();
+  if (panel.value && document.fullscreenElement === panel.value) {
+    try { await document.exitFullscreen(); }
+    catch { if (mounted) show('error', '无法退出全屏，请按 Esc 键退出。'); }
+  }
+  syncFullscreen();
+}
+
+async function toggleFullscreen() {
+  if (!panel.value || !canFullscreen.value || fullscreenPending.value) return;
+  fullscreenPending.value = true;
+  try {
+    if (fullscreen.value) {
+      await exitFullscreen();
+      return;
+    }
+    if (document.fullscreenEnabled && typeof panel.value.requestFullscreen === 'function') {
+      try {
+        await panel.value.requestFullscreen();
+        syncFullscreen();
+        if (nativeFullscreen.value) return;
+      } catch { /* Fall back when the browser denies or does not support fullscreen. */ }
+    }
+    enterViewportFullscreen();
+  } finally {
+    fullscreenPending.value = false;
+  }
+}
+
+function onFullscreenKeydown(event: KeyboardEvent) {
+  // Native fullscreen handles Escape itself. Keep the viewport fallback
+  // dismissible and restrict Tab navigation to its visible controls.
+  if (!viewportFullscreen.value || !panel.value || event.defaultPrevented) return;
+  if (event.key === 'Escape') {
+    event.preventDefault();
+    exitViewportFullscreen();
+  } else if (event.key === 'Tab') {
+    const controls = Array.from(panel.value.querySelectorAll<HTMLElement>(
+      'button:not([disabled]), input:not([disabled]), textarea:not([disabled]), select:not([disabled]), a[href], [tabindex]'
+    )).filter(el => el.tabIndex >= 0 && el.getClientRects().length > 0);
+    if (!controls.length) return;
+    const first = controls[0];
+    const last = controls[controls.length - 1];
+    if (!panel.value.contains(document.activeElement) || (event.shiftKey ? document.activeElement === first : document.activeElement === last)) {
+      event.preventDefault();
+      (event.shiftKey ? last : first).focus();
+    }
+  }
+}
+
+onMounted(() => {
+  mounted = true;
+  document.addEventListener('fullscreenchange', syncFullscreen);
+  document.addEventListener('keydown', onFullscreenKeydown);
+});
+onBeforeUnmount(() => {
+  mounted = false;
+  document.removeEventListener('fullscreenchange', syncFullscreen);
+  document.removeEventListener('keydown', onFullscreenKeydown);
+  exitViewportFullscreen();
+  if (panel.value && document.fullscreenElement === panel.value) void document.exitFullscreen().catch(() => {});
+});
+watch(active, () => {
+  if (fullscreen.value) void exitFullscreen();
+});
 
 async function copyText(value: string) {
   try {
@@ -61,7 +168,7 @@ const dateFields = computed(() => dateResult.value ? [
   { label: '毫秒时间戳', value: dateResult.value.milliseconds },
   { label: '秒时间戳', value: dateResult.value.seconds },
   { label: 'UTC（ISO 8601）', value: dateResult.value.iso },
-  { label: `本地时间（${dateResult.value.localZone}）`, value: dateResult.value.local }
+  { label: `本地时间（${dateResult.value.localZone}，${dateResult.value.localOffset}）`, value: dateResult.value.local }
 ] : []);
 function runDate(direction: 'timestamp' | 'date') {
   resetFeedback();
@@ -73,7 +180,13 @@ function runDate(direction: 'timestamp' | 'date') {
 }
 function useNow() { stampInput.value = String(Date.now()); stampUnit.value = 'milliseconds'; runDate('timestamp'); }
 function clearDate() { stampInput.value = ''; dateInput.value = ''; dateResult.value = null; resetFeedback(); }
-function sampleDate() { clearDate(); stampInput.value = '1767225600000'; stampUnit.value = 'milliseconds'; dateInput.value = '2026-01-01 00:00:00'; dateZone.value = 'utc'; }
+function sampleDate() {
+  clearDate();
+  // The example's centisecond display and timestamp should describe exactly the same instant.
+  const now = new Date(Math.floor(Date.now() / 10) * 10);
+  stampInput.value = String(stampUnit.value === 'seconds' ? now.getTime() / 1000 : now.getTime());
+  dateInput.value = formatDateInput(now, dateZone.value);
+}
 
 // Color
 const colorInput = ref('');
@@ -92,7 +205,13 @@ function pickColor(event: Event) { colorInput.value = (event.target as HTMLInput
 function clearColor() { colorInput.value = ''; colorResult.value = null; resetFeedback(); }
 function sampleColor() { clearColor(); colorInput.value = '#4F46E5'; runColor(); }
 
-// Encodings
+// Encodings and URL parameters share one entry; preserve both workspaces.
+const encodingSubtool = ref<'encode' | 'url'>('encode');
+function chooseEncodingSubtool(id: 'encode' | 'url') {
+  if (id === 'url') urlVisited.value = true;
+  encodingSubtool.value = id;
+  resetFeedback();
+}
 const encodingMode = ref<'url' | 'base64'>('url');
 const encodingInput = ref('');
 const encodingOutput = ref('');
@@ -166,14 +285,13 @@ watch([regexPattern, regexFlags, regexText, active, regexRealtime], () => {
 }, { deep: true });
 onBeforeUnmount(stopRegex);
 
-// Markdown preview is rendered as inert structured text, without v-html or resource fetches.
-const markdownInput = ref('');
-function clearMarkdown() { markdownInput.value = ''; resetFeedback(); }
-function sampleMarkdown() {
-  resetFeedback();
-  markdownInput.value = '# 开发笔记\n\n用 **Markdown** 整理技术知识。\n\n## 今日计划\n\n- [x] 阅读文档\n- [ ] 整理代码示例\n\n> 保持好奇，记录实践。\n\n```js\nconst greeting = "Hello, Micro Scaff!";\n```\n\n| 技术 | 用途 |\n| --- | --- |\n| Vue | UI 组件 |\n| Vite | 前端构建 |';
+// Preserve unsaved edits in memory even when switching utilities or storage is unavailable.
+function chooseTool(id: ToolId) {
+  if (id === 'markdown') markdownVisited.value = true;
+  if (id === 'diff') diffVisited.value = true;
+  if (id === 'common') commonVisited.value = true;
+  active.value = id;
 }
-function chooseTool(id: ToolId) { active.value = id; }
 </script>
 
 <template>
@@ -181,7 +299,7 @@ function chooseTool(id: ToolId) { active.value = id; }
     <header class="toolbox-intro">
       <div class="toolbox-eyebrow"><span class="toolbox-dot"></span> DEVELOPER UTILITIES</div>
       <h1 id="developer-toolbox-title">开发者工具箱</h1>
-      <p>常用文本、数据和前端开发工具集中于此。输入内容仅在当前浏览器中处理，无需登录。</p>
+      <p>常用文本、数据和前端开发工具集中于此。无需登录，大部分工具在浏览器中本地处理；IP、DNS 查询仅在主动查询时联网。</p>
     </header>
 
     <nav class="toolbox-nav" aria-label="选择开发工具">
@@ -193,10 +311,20 @@ function chooseTool(id: ToolId) { active.value = id; }
       </button>
     </nav>
 
-    <section class="toolbox-panel" :aria-label="currentTool.name">
+    <section ref="panel" class="toolbox-panel" :class="{ 'is-markdown': active === 'markdown', 'is-json': active === 'json', 'can-fullscreen': canFullscreen, 'is-fullscreen': fullscreen, 'is-viewport-fullscreen': viewportFullscreen }" :aria-label="currentTool.name" :role="viewportFullscreen ? 'dialog' : undefined" :aria-modal="viewportFullscreen ? true : undefined">
       <header class="toolbox-panel-header">
         <div><h2>{{ currentTool.name }}</h2><p>{{ currentTool.description }}</p></div>
-        <span class="toolbox-local"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg>本地处理</span>
+        <div class="toolbox-panel-actions">
+          <button v-if="canFullscreen" type="button" class="toolbox-btn small toolbox-fullscreen-btn" :disabled="fullscreenPending" :aria-pressed="fullscreen" :aria-label="fullscreen ? '退出全屏' : '全屏编辑'" :title="fullscreen ? '退出全屏（Esc）' : '全屏编辑'" @click="toggleFullscreen">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path v-if="fullscreen" d="M4 9h5V4m6 0v5h5m0 6h-5v5m-6 0v-5H4"/>
+              <path v-else d="M9 4H4v5m11-5h5v5m0 6v5h-5M4 15v5h5"/>
+            </svg>
+            {{ fullscreen ? '退出全屏' : '全屏' }}
+          </button>
+          <span v-if="active !== 'common'" class="toolbox-local"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg>本地处理</span>
+          <span v-else class="toolbox-local"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3a15 15 0 0 1 0 18 15 15 0 0 1 0-18Z"/></svg>按需联网</span>
+        </div>
       </header>
 
       <template v-if="active === 'json'">
@@ -232,7 +360,7 @@ function chooseTool(id: ToolId) { active.value = id; }
           </div>
           <div class="toolbox-field toolbox-inner-card">
             <label for="tool-datetime">日期时间</label>
-            <input id="tool-datetime" v-model="dateInput" type="text" class="toolbox-input mono" placeholder="2026-01-01 00:00:00" maxlength="30" autocomplete="off">
+            <input id="tool-datetime" v-model="dateInput" type="text" class="toolbox-input mono" placeholder="2026-12-04 14:30:50.61" maxlength="30" autocomplete="off">
             <label for="tool-date-zone" class="toolbox-secondary-label">日期所属时区</label>
             <select id="tool-date-zone" v-model="dateZone" class="toolbox-input"><option value="local">浏览器本地时区</option><option value="utc">UTC 世界协调时间</option></select>
             <button type="button" class="toolbox-btn primary" @click="runDate('date')">日期转时间戳</button>
@@ -250,7 +378,7 @@ function chooseTool(id: ToolId) { active.value = id; }
           </div>
           <p v-if="!dateResult" class="toolbox-empty">选择转换方式后，这里会同时显示秒、毫秒、UTC 与本地时间。</p>
         </div>
-        <p class="toolbox-hint">日期使用 YYYY-MM-DD HH:mm:ss 格式，时间戳单位和输入时区均需明确选择。</p>
+        <p class="toolbox-hint">日期显示为 YYYY-MM-DD HH:mm:ss.SS（两位小数，截去第三位）；输入最多支持三位小数，时间戳与 ISO 8601 保留完整毫秒精度。</p>
       </template>
 
       <template v-else-if="active === 'color'">
@@ -273,13 +401,19 @@ function chooseTool(id: ToolId) { active.value = id; }
       </template>
 
       <template v-else-if="active === 'encoding'">
-        <fieldset class="toolbox-choice-row"><legend>编码类型</legend><label><input v-model="encodingMode" type="radio" value="url" name="tool-encoding"> URL 百分号编码</label><label><input v-model="encodingMode" type="radio" value="base64" name="tool-encoding"> Base64（UTF-8）</label></fieldset>
-        <div class="toolbox-edit-grid">
-          <div class="toolbox-field"><label for="tool-encoding-input">输入内容</label><textarea id="tool-encoding-input" v-model="encodingInput" :maxlength="MAX_ENCODED_TEXT_LENGTH" class="toolbox-editor" placeholder="输入文本或待解码内容" spellcheck="false"></textarea></div>
-          <div class="toolbox-field"><div class="toolbox-field-header"><label for="tool-encoding-result">转换结果</label><button type="button" class="toolbox-btn small" :disabled="!encodingOutput" @click="copyText(encodingOutput)">复制</button></div><textarea id="tool-encoding-result" :value="encodingOutput" readonly class="toolbox-editor toolbox-output" placeholder="转换结果将显示在这里" spellcheck="false"></textarea></div>
+        <div class="toolbox-subtabs" role="group" aria-label="编码与 URL 子工具">
+          <button type="button" :aria-pressed="encodingSubtool === 'encode'" @click="chooseEncodingSubtool('encode')">编码转换</button>
+          <button type="button" :aria-pressed="encodingSubtool === 'url'" @click="chooseEncodingSubtool('url')">URL 参数解析</button>
         </div>
-        <div class="toolbox-controls"><button type="button" class="toolbox-btn primary" @click="runEncoding('encode')">编码</button><button type="button" class="toolbox-btn" @click="runEncoding('decode')">解码</button><button type="button" class="toolbox-btn" :disabled="!encodingOutput" @click="reuseEncodingOutput">将结果作为输入</button><span class="toolbox-spacer"></span><button type="button" class="toolbox-btn ghost" @click="sampleEncoding">填入示例</button><button type="button" class="toolbox-btn ghost" @click="clearEncoding">清空</button></div>
-        <p class="toolbox-hint">{{ encodingMode === 'url' ? '按 URL 组件编码规则转换文本；解码时“+”保留为加号，需要解码的空格应为 %20。' : '使用标准 Base64 与 UTF-8，支持中文和其他 Unicode 字符。编码不是加密。' }} 原文最多 100,000 字符，解码输入最多 900,000 字符。</p>
+        <template v-if="encodingSubtool === 'encode'">
+          <fieldset class="toolbox-choice-row"><legend>编码类型</legend><label><input v-model="encodingMode" type="radio" value="url" name="tool-encoding"> URL 百分号编码</label><label><input v-model="encodingMode" type="radio" value="base64" name="tool-encoding"> Base64（UTF-8）</label></fieldset>
+          <div class="toolbox-edit-grid">
+            <div class="toolbox-field"><label for="tool-encoding-input">输入内容</label><textarea id="tool-encoding-input" v-model="encodingInput" :maxlength="MAX_ENCODED_TEXT_LENGTH" class="toolbox-editor" placeholder="输入文本或待解码内容" spellcheck="false"></textarea></div>
+            <div class="toolbox-field"><div class="toolbox-field-header"><label for="tool-encoding-result">转换结果</label><button type="button" class="toolbox-btn small" :disabled="!encodingOutput" @click="copyText(encodingOutput)">复制</button></div><textarea id="tool-encoding-result" :value="encodingOutput" readonly class="toolbox-editor toolbox-output" placeholder="转换结果将显示在这里" spellcheck="false"></textarea></div>
+          </div>
+          <div class="toolbox-controls"><button type="button" class="toolbox-btn primary" @click="runEncoding('encode')">编码</button><button type="button" class="toolbox-btn" @click="runEncoding('decode')">解码</button><button type="button" class="toolbox-btn" :disabled="!encodingOutput" @click="reuseEncodingOutput">将结果作为输入</button><span class="toolbox-spacer"></span><button type="button" class="toolbox-btn ghost" @click="sampleEncoding">填入示例</button><button type="button" class="toolbox-btn ghost" @click="clearEncoding">清空</button></div>
+          <p class="toolbox-hint">{{ encodingMode === 'url' ? '按 URL 组件编码规则转换文本；解码时“+”保留为加号，需要解码的空格应为 %20。' : '使用标准 Base64 与 UTF-8，支持中文和其他 Unicode 字符。编码不是加密。' }} 原文最多 100,000 字符，解码输入最多 900,000 字符。</p>
+        </template>
       </template>
 
       <template v-else-if="active === 'regex'">
@@ -301,19 +435,15 @@ function chooseTool(id: ToolId) { active.value = id; }
         <p class="toolbox-hint">表达式最长 500 字符、文本最长 20,000 字符；独立 Worker 最长执行 2 秒，最多显示 200 项。索引与长度按 JavaScript UTF-16 代码单元计数，每项最多展示 20 个捕获组，较长匹配内容会截断。</p>
       </template>
 
-      <template v-else>
-        <div class="toolbox-edit-grid">
-          <div class="toolbox-field"><div class="toolbox-field-header"><label for="tool-markdown-input">Markdown 原文</label><span>{{ markdownInput.length.toLocaleString() }} / {{ MAX_MARKDOWN_LENGTH.toLocaleString() }}</span></div><textarea id="tool-markdown-input" v-model="markdownInput" :maxlength="MAX_MARKDOWN_LENGTH" class="toolbox-editor markdown-editor" placeholder="输入 # 标题 开始编写" spellcheck="false"></textarea></div>
-          <div class="toolbox-field"><div class="toolbox-field-header"><span class="toolbox-field-label">实时预览</span><span class="toolbox-live">实时</span></div><div class="toolbox-markdown-preview" aria-label="Markdown 实时预览"><SafeMarkdown v-if="markdownInput.trim()" :markdown="markdownInput"/><p v-else class="toolbox-empty">Markdown 渲染结果将显示在这里。</p></div></div>
-        </div>
-        <div class="toolbox-controls"><button type="button" class="toolbox-btn primary" :disabled="!markdownInput" @click="copyText(markdownInput)">复制 Markdown</button><span class="toolbox-spacer"></span><button type="button" class="toolbox-btn ghost" @click="sampleMarkdown">填入示例</button><button type="button" class="toolbox-btn ghost" @click="clearMarkdown">清空</button></div>
-        <p class="toolbox-hint">支持标题、列表、代码块、引用、表格等常用 Markdown 语法。原始 HTML 作为文本显示，图片和链接地址仅作预览，不主动加载或导航。</p>
-      </template>
+      <MarkdownWorkspace v-if="markdownVisited" v-show="active === 'markdown'" :active="active === 'markdown'" :fullscreen="fullscreen && active === 'markdown'" @copy="copyText" />
+      <DiffWorkspace v-if="diffVisited" v-show="active === 'diff'" :active="active === 'diff'" :fullscreen="fullscreen && active === 'diff'" />
+      <UrlQueryWorkspace v-if="urlVisited" v-show="active === 'encoding' && encodingSubtool === 'url'" @copy="copyText" />
+      <CommonTools v-if="commonVisited" v-show="active === 'common'" :fullscreen="fullscreen && active === 'common'" @copy="copyText" @change="resetFeedback" />
 
       <div v-if="notice" class="toolbox-notice" :class="notice.kind" :role="notice.kind === 'error' ? 'alert' : 'status'">{{ notice.text }}</div>
       <div v-if="clipboardNotice" class="toolbox-notice" :class="clipboardNotice.kind" :role="clipboardNotice.kind === 'error' ? 'alert' : 'status'">{{ clipboardNotice.text }}</div>
     </section>
-    <footer class="toolbox-footer">所有工具均在浏览器内完成运算，不上传输入内容。页面刷新后，输入和转换结果将清除。</footer>
+    <footer class="toolbox-footer">除主动发起的 IP、DNS 第三方查询外，工具均在浏览器内完成运算，不上传输入内容。Markdown 文件暂存在当前浏览器，可随时导出；清理浏览器数据会删除本地暂存。其他工具的输入和转换结果刷新后清除。</footer>
   </main>
 </template>
 
@@ -342,15 +472,52 @@ function chooseTool(id: ToolId) { active.value = id; }
 .toolbox-panel { background: var(--tool-surface); border: 1px solid var(--tool-border); border-radius: var(--ms-radius-lg, 16px); padding: 26px; min-width: 0; }
 .toolbox-panel-header { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; padding-bottom: 20px; margin-bottom: 22px; border-bottom: 1px solid var(--tool-border); }
 .toolbox-panel-header h2 { color: var(--vp-c-text-1); font-size: 22px; font-weight: 650; line-height: 1.35; margin: 0 0 5px; }
+.toolbox-panel-actions { display: flex; align-items: center; gap: 8px; flex-shrink: 0; }
+.toolbox-fullscreen-btn { display: inline-flex; align-items: center; justify-content: center; gap: 6px; }
+.toolbox-fullscreen-btn[aria-pressed="true"] { border-color: var(--vp-c-brand-1); color: var(--vp-c-brand-1); background: var(--vp-c-brand-soft); }
 .toolbox-local { white-space: nowrap; display: inline-flex; align-items: center; gap: 4px; color: var(--vp-c-text-2); background: var(--tool-muted); border-radius: 99px; padding: 5px 9px; font-size: 12px; }
+.toolbox-panel:is(.is-fullscreen, :fullscreen) {
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  height: 100vh;
+  height: 100dvh;
+  margin: 0;
+  padding: clamp(16px, 2.2vw, 32px);
+  border: 0;
+  border-radius: 0;
+  background: var(--tool-surface);
+  overflow: auto;
+  overscroll-behavior: contain;
+}
+.toolbox-panel.is-viewport-fullscreen { position: fixed; z-index: 1000; inset: 0; }
+.toolbox-panel:fullscreen::backdrop { background: var(--tool-surface); }
+.toolbox-panel.is-fullscreen .toolbox-panel-header {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  flex: none;
+  background: var(--tool-surface);
+  padding-top: 4px;
+  padding-bottom: 12px;
+  margin-bottom: 16px;
+}
+.toolbox-panel.is-json.is-fullscreen > .toolbox-edit-grid { flex: 1 1 auto; min-height: 280px; align-items: stretch; }
+.toolbox-panel.is-json.is-fullscreen .toolbox-field { min-height: 0; }
+.toolbox-panel.is-json.is-fullscreen .toolbox-editor { flex: 1 1 auto; height: auto; min-height: 240px; resize: none; }
+.toolbox-subtabs { display: inline-flex; max-width: 100%; padding: 4px; gap: 4px; margin-bottom: 18px; border: 1px solid var(--tool-border); border-radius: 10px; background: var(--tool-muted); }
+.toolbox-subtabs button { min-height: 44px; padding: 8px 16px; border: 1px solid transparent; border-radius: 6px; color: var(--vp-c-text-2); font-size: 13px; font-weight: 600; cursor: pointer; white-space: nowrap; transition: background-color 150ms, color 150ms, border-color 150ms; }
+.toolbox-subtabs button:hover { color: var(--vp-c-brand-1); }
+.toolbox-subtabs button[aria-pressed="true"] { color: var(--vp-c-brand-1); border-color: var(--tool-border); background: var(--tool-surface); }
+.toolbox-subtabs button:focus-visible { outline: 2px solid var(--vp-c-brand-1); outline-offset: 2px; }
 .toolbox-edit-grid, .toolbox-color-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 20px; align-items: start; min-width: 0; }
 .toolbox-field { display: flex; flex-direction: column; gap: 9px; min-width: 0; }
 .toolbox-field > label, .toolbox-field-label, .toolbox-field-header label, .toolbox-choice-row legend { font-size: 14px; font-weight: 600; }
 .toolbox-field-header { display: flex; justify-content: space-between; align-items: center; min-height: 32px; gap: 8px; }
 .toolbox-field-header > span:not(.toolbox-field-label) { font-size: 12px; color: var(--vp-c-text-2); }
-.toolbox-editor, .toolbox-input, .toolbox-matches, .toolbox-markdown-preview { width: 100%; border: 1px solid var(--tool-border); border-radius: 8px; background: var(--tool-surface); color: var(--vp-c-text-1); box-sizing: border-box; }
+.toolbox-editor, .toolbox-input, .toolbox-matches { width: 100%; border: 1px solid var(--tool-border); border-radius: 8px; background: var(--tool-surface); color: var(--vp-c-text-1); box-sizing: border-box; }
 .toolbox-editor { display: block; min-height: 260px; height: 260px; padding: 14px; resize: vertical; overflow: auto; font-family: var(--vp-font-family-mono); font-size: 13px; line-height: 1.7; }
-.toolbox-output, .toolbox-matches, .toolbox-markdown-preview { background: var(--tool-muted); }
+.toolbox-output, .toolbox-matches { background: var(--tool-muted); }
 .toolbox-input { min-height: 44px; padding: 9px 12px; font-size: 14px; }
 .toolbox-input.mono { font-family: var(--vp-font-family-mono); }
 .toolbox-input::placeholder, .toolbox-editor::placeholder { color: var(--vp-c-text-2); opacity: .8; }
@@ -404,31 +571,8 @@ function chooseTool(id: ToolId) { active.value = id; }
 .toolbox-highlight mark { color: var(--vp-c-brand-1); background: var(--vp-c-brand-soft); border-bottom: 2px solid var(--vp-c-brand-1); border-radius: 2px; }
 .toolbox-zero-match { color: var(--vp-c-brand-1); font-weight: 700; }
 .toolbox-match-groups { margin-top: 4px; color: var(--vp-c-text-2); font-size: 12px; white-space: pre-wrap; overflow-wrap: anywhere; }
-.toolbox-editor.markdown-editor, .toolbox-markdown-preview { height: 420px; min-height: 420px; }
-.toolbox-markdown-preview { overflow: auto; padding: 16px; }
-.toolbox-markdown-preview .toolbox-empty { padding: 4px; }
-.toolbox-field-header .toolbox-live { color: var(--vp-c-brand-1); }
-.toolbox-markdown-preview :deep(.tool-markdown-content) { font-size: 14px; line-height: 1.75; overflow-wrap: anywhere; }
-.toolbox-markdown-preview :deep(.tool-markdown-content > :first-child) { margin-top: 0; }
-.toolbox-markdown-preview :deep(p), .toolbox-markdown-preview :deep(blockquote), .toolbox-markdown-preview :deep(ul), .toolbox-markdown-preview :deep(ol), .toolbox-markdown-preview :deep(pre) { margin: 10px 0; }
-.toolbox-markdown-preview :deep(.tool-md-heading) { line-height: 1.4; margin: 20px 0 10px; font-weight: 650; font-size: 16px; }
-.toolbox-markdown-preview :deep([data-depth="1"]) { font-size: 24px; }
-.toolbox-markdown-preview :deep([data-depth="2"]) { font-size: 20px; }
-.toolbox-markdown-preview :deep(ul), .toolbox-markdown-preview :deep(ol) { padding-left: 24px; }
-.toolbox-markdown-preview :deep(ul) { list-style: disc; }
-.toolbox-markdown-preview :deep(ol) { list-style: decimal; }
-.toolbox-markdown-preview :deep(blockquote) { padding: 4px 12px; border-left: 3px solid var(--vp-c-brand-1); color: var(--vp-c-text-2); }
-.toolbox-markdown-preview :deep(hr) { margin: 18px 0; border: 0; border-top: 1px solid var(--tool-border); }
-.toolbox-markdown-preview :deep(pre) { padding: 12px; background: var(--tool-surface); border: 1px solid var(--tool-border); border-radius: 6px; overflow: auto; white-space: pre; }
-.toolbox-markdown-preview :deep(code) { font-family: var(--vp-font-family-mono); font-size: 12px; }
-.toolbox-markdown-preview :deep(:not(pre) > code) { background: var(--vp-c-brand-soft); color: var(--vp-c-brand-1); padding: 2px 5px; border-radius: 3px; }
-.toolbox-markdown-preview :deep(.tool-md-link) { color: var(--vp-c-brand-1); text-decoration: underline dotted; }
-.toolbox-markdown-preview :deep(.tool-md-image) { color: var(--vp-c-text-2); font-style: italic; }
-.toolbox-markdown-preview :deep(.tool-md-table) { max-width: 100%; overflow-x: auto; }
-.toolbox-markdown-preview :deep(table) { border-collapse: collapse; width: 100%; margin: 10px 0; }
-.toolbox-markdown-preview :deep(td), .toolbox-markdown-preview :deep(th) { padding: 7px 10px; border: 1px solid var(--tool-border); text-align: left; }
-.toolbox-markdown-preview :deep(th) { background: var(--tool-surface); font-weight: 600; }
 .toolbox-footer { margin-top: 18px; color: var(--vp-c-text-2); font-size: 12px; line-height: 1.6; text-align: center; }
+@media (min-width: 1120px) { .toolbox-nav { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
 @media (max-width: 900px) { .toolbox-nav { grid-template-columns: repeat(2, minmax(0,1fr)); } .developer-toolbox { padding: 40px 24px 56px; } }
 @media (max-width: 640px) {
   .developer-toolbox { padding: 28px 16px 40px; }
@@ -441,15 +585,20 @@ function chooseTool(id: ToolId) { active.value = id; }
   .toolbox-nav-copy span { font-size: 11px; }
   .toolbox-panel { padding: 16px; }
   .toolbox-panel-header { margin-bottom: 16px; padding-bottom: 16px; }
+  .toolbox-panel.can-fullscreen .toolbox-panel-header { flex-wrap: wrap; }
+  .toolbox-subtabs { display: flex; }
+  .toolbox-subtabs button { flex: 1; padding-inline: 8px; }
+  .toolbox-panel.can-fullscreen .toolbox-panel-actions { margin-left: auto; }
+  .toolbox-panel.is-json.is-fullscreen > .toolbox-edit-grid { flex: none; }
+  .toolbox-panel.is-json.is-fullscreen .toolbox-editor { flex: none; min-height: 260px; height: clamp(260px, 48dvh, 500px); }
   .toolbox-panel-header h2 { font-size: 20px; }
   .toolbox-local { font-size: 11px; }
   .toolbox-edit-grid, .toolbox-color-grid { grid-template-columns: minmax(0, 1fr); gap: 14px; }
   .toolbox-editor, .toolbox-matches { min-height: 190px; height: 190px; }
-  .toolbox-editor.markdown-editor, .toolbox-markdown-preview { min-height: 315px; height: 315px; }
   .toolbox-btn, .toolbox-btn.small, .toolbox-choice-row label, .toolbox-realtime { min-height: 44px; }
   .toolbox-controls { gap: 6px; }
   .toolbox-spacer { display: none; }
 }
 @media (max-width: 370px) { .toolbox-nav { grid-template-columns: minmax(0, 1fr); } }
-@media (prefers-reduced-motion: reduce) { .toolbox-nav-card, .toolbox-btn { transition: none; } }
+@media (prefers-reduced-motion: reduce) { .toolbox-nav-card, .toolbox-btn, .toolbox-subtabs button { transition: none; } }
 </style>

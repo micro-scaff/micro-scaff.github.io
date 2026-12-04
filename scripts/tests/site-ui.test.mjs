@@ -16,7 +16,8 @@ test('首页和独立功能页持久源码正确生成，保留真实分类和�
   assert.match(center, /全部文档/);
   assert.ok(!center.includes('class="VPSidebar"'), '独立文档中心不应显示文章侧栏');
   const toolbox = readHtml('developer-tools', 'index.html');
-  for (const label of ['JSON', '时间戳', '颜色', '编码', '正则', 'Markdown']) assert.ok(toolbox.includes(label), label);
+  for (const label of ['JSON 格式化', 'JSON / 代码对比', '日期时间', '颜色转换', '编码与 URL', '正则测试', 'Markdown 预览', '常用工具集']) assert.ok(toolbox.includes(label), label);
+  assert.equal((toolbox.match(/class="toolbox-nav-card"/g) || []).length, 8, '工具箱应展示八个工具入口');
   assert.ok(fs.existsSync(path.join(dist, 'micro-scaff-mark.svg')));
 });
 

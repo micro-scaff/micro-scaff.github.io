@@ -29,7 +29,7 @@ export function dateFromTimestamp(text, unit) {
 
 export function dateFromText(text, zone) {
   const parts = text.trim().match(/^(\d{4})-(\d{2})-(\d{2})[T ](\d{2}):(\d{2})(?::(\d{2})(?:\.(\d{1,3}))?)?$/);
-  if (!parts) throw new Error('请使用 YYYY-MM-DD HH:mm:ss 格式（秒和毫秒可省略）。');
+  if (!parts) throw new Error('请使用 YYYY-MM-DD HH:mm:ss.SS 格式（秒和小数可省略，小数最多 3 位）。');
   const [, y, m, d, hour, minute, second = '0', fraction = '0'] = parts;
   const fields = [Number(y), Number(m) - 1, Number(d), Number(hour), Number(minute), Number(second), Number(fraction.padEnd(3, '0'))];
   const [year, month, day, h, min, s, ms] = fields;
@@ -50,14 +50,23 @@ export function dateFromText(text, zone) {
 }
 
 const pad = (n, digits = 2) => String(n).padStart(digits, '0');
+/** Format a Date for the date-time input in the selected timezone. */
+export function formatDateInput(date, zone = 'local') {
+  if (!Number.isFinite(date.getTime())) throw new Error('日期无效。');
+  if (zone !== 'utc' && zone !== 'local') throw new Error('请选择日期时区。');
+  const [year, month, day, hour, minute, second, milliseconds] = zone === 'utc'
+    ? [date.getUTCFullYear(), date.getUTCMonth() + 1, date.getUTCDate(), date.getUTCHours(), date.getUTCMinutes(), date.getUTCSeconds(), date.getUTCMilliseconds()]
+    : [date.getFullYear(), date.getMonth() + 1, date.getDate(), date.getHours(), date.getMinutes(), date.getSeconds(), date.getMilliseconds()];
+  return `${pad(year, 4)}-${pad(month)}-${pad(day)} ${pad(hour)}:${pad(minute)}:${pad(second)}.${pad(Math.floor(milliseconds / 10))}`;
+}
 export function describeDate(date) {
   const milliseconds = date.getTime();
   if (!Number.isFinite(milliseconds)) throw new Error('日期无效。');
   const offset = -date.getTimezoneOffset();
   const localZone = Intl.DateTimeFormat().resolvedOptions().timeZone || '浏览器本地时区';
   const offsetText = `${offset < 0 ? '-' : '+'}${pad(Math.floor(Math.abs(offset) / 60))}:${pad(Math.abs(offset) % 60)}`;
-  const local = `${pad(date.getFullYear(), 4)}-${pad(date.getMonth() + 1)}-${pad(date.getDate())} ${pad(date.getHours())}:${pad(date.getMinutes())}:${pad(date.getSeconds())}.${pad(date.getMilliseconds(), 3)} UTC${offsetText}`;
-  return { milliseconds: String(milliseconds), seconds: String(milliseconds / 1000), iso: date.toISOString(), local, localZone };
+  const local = formatDateInput(date, 'local');
+  return { milliseconds: String(milliseconds), seconds: String(milliseconds / 1000), iso: date.toISOString(), local, localZone, localOffset: `UTC${offsetText}` };
 }
 
 function range(n, min, max) { return Number.isFinite(n) && n >= min && n <= max; }

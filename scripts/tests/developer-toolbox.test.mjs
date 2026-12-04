@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { createSSRApp, h } from 'vue';
 import { renderToString } from 'vue/server-renderer';
 import {
-  transformJson, dateFromTimestamp, dateFromText, describeDate,
+  transformJson, dateFromTimestamp, dateFromText, describeDate, formatDateInput,
   convertColor, transformEncoding, MAX_TEXT_LENGTH
 } from '../../.vitepress/theme/toolbox/utilities.mjs';
 import { matchRegex, highlightRegex, MAX_REGEX_RESULTS, MAX_REGEX_PATTERN } from '../../.vitepress/theme/toolbox/regex.mjs';
@@ -26,12 +26,24 @@ test('timestamp conversion supports explicit units, fractional seconds and UTC d
   const result = describeDate(leapDate);
   assert.equal(result.milliseconds, String(leapDate.getTime()));
   assert.equal(result.seconds, String(leapDate.getTime() / 1000));
-  assert.match(result.local, /UTC[+-]\d{2}:\d{2}$/);
+  assert.match(result.local, /^\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}\.78$/);
+  assert.match(result.localOffset, /^UTC[+-]\d{2}:\d{2}$/);
+  assert.equal(result.iso, '2024-02-29T12:34:56.789Z');
   assert.equal(dateFromText('2026-01-01 12:30', 'local').getHours(), 12);
   assert.throws(() => dateFromTimestamp('1234.5', 'milliseconds'), /整数/);
   assert.throws(() => dateFromTimestamp('999999999999999999', 'milliseconds'), /范围/);
   assert.throws(() => dateFromText('2025-02-29 00:00:00', 'utc'), /不存在/);
   assert.throws(() => dateFromText('2026-01-01 25:00:00', 'utc'), /不存在/);
+});
+
+test('date-time examples format the same instant in the selected local or UTC zone', () => {
+  const instant = new Date('2026-12-04T13:14:15.670Z');
+  assert.equal(formatDateInput(instant, 'utc'), '2026-12-04 13:14:15.67');
+  assert.equal(dateFromText(formatDateInput(instant, 'utc'), 'utc').getTime(), instant.getTime());
+  assert.equal(dateFromText(formatDateInput(instant, 'local'), 'local').getTime(), instant.getTime());
+  assert.equal(formatDateInput(new Date('2026-12-04T13:14:15.679Z'), 'utc'), '2026-12-04 13:14:15.67');
+  assert.equal(formatDateInput(new Date('2026-12-04T13:14:15.007Z'), 'utc'), '2026-12-04 13:14:15.00');
+  assert.throws(() => formatDateInput(new Date(NaN), 'local'), /日期无效/);
 });
 
 test('HEX/RGB/HSL conversion supports shorthand, hue wrapping and invalid channels', () => {

@@ -179,7 +179,7 @@ const topics = [
       <span class="home-toolbox-icon"><UiIcon name="tools" :size="26" /></span>
       <div class="home-toolbox-copy">
         <h2 id="home-toolbox-title">开发者工具箱</h2>
-        <p>JSON 格式化、时间戳转换、颜色转换等常用工具，直接在浏览器使用。</p>
+        <p>JSON 格式化、日期时间、颜色转换、文本处理等常用工具，直接在浏览器使用。</p>
       </div>
       <a class="home-section-more" :href="withBase('/developer-tools/')">打开工具箱 <UiIcon name="arrow" :size="16" /></a>
     </section>
