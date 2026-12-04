@@ -3,12 +3,13 @@
  * 文档中心：按检索条件和分类筛选目录，提供进入真实文章的统一入口。
  * 展示数据以文档目录为准，筛选仅作用于当前视图，不修改实际文档或导航配置。
  */
-import { computed, nextTick, onMounted, ref, watch } from 'vue';
+import { computed, onMounted, ref, watch } from 'vue';
 import { useRoute, useRouter, withBase } from 'vitepress';
 import UiIcon from './UiIcon.vue';
 import UiSelect from './UiSelect.vue';
 import { documents, findDocument, formatDocumentDate, type CatalogDocument } from './document-catalog';
 import { useReadingState } from './reading-state';
+import { compareDocumentTitles } from '../document-sort';
 
 type View = 'all' | 'bookmarks' | 'recent';
 type Sort = 'activity' | 'updated' | 'title';
@@ -34,10 +35,7 @@ const sortOptions = computed<{ value: Sort; label: string }[]>(() => [
   { value: 'updated', label: '最近更新优先' },
   { value: 'title', label: '标题排序' }
 ]);
-const currentPage = ref(1);
-const pageSize = 12;
 const confirmClear = ref(false);
-const results = ref<HTMLElement>();
 const route = useRoute();
 const router = useRouter();
 const { recent, bookmarks, removeBookmark, clearHistory, resumeUrl } = useReadingState();
@@ -107,7 +105,6 @@ const dateValue = (value: string | number | null | undefined) => {
   return Number.isFinite(timestamp) ? timestamp : 0;
 };
 const stablePathOrder = (a: Entry, b: Entry) => a.doc.relative < b.doc.relative ? -1 : a.doc.relative > b.doc.relative ? 1 : 0;
-const compareTitle = (a: Entry, b: Entry) => a.doc.title.localeCompare(b.doc.title, 'zh-CN', { numeric: true }) || stablePathOrder(a, b);
 const filteredEntries = computed(() => {
   const terms = normalizeText(query.value).trim().split(/\s+/).filter(Boolean);
   return entries.value.filter(({ doc }) => {
@@ -115,23 +112,11 @@ const filteredEntries = computed(() => {
     const title = normalizeText(`${doc.title} ${doc.relative.split('/').pop()?.replace(/\.md$/i, '') ?? ''}`);
     return terms.every(term => title.includes(term));
   }).sort((a, b) => {
-    if (sort.value === 'title') return compareTitle(a, b);
+    if (sort.value === 'title') return compareDocumentTitles(a.doc, b.doc);
     if (sort.value === 'activity') return dateValue(b.activityAt) - dateValue(a.activityAt) || stablePathOrder(a, b);
     return dateValue(b.doc.updated) - dateValue(a.doc.updated) || stablePathOrder(a, b);
   });
 });
-const pageCount = computed(() => Math.max(1, Math.ceil(filteredEntries.value.length / pageSize)));
-const pageEntries = computed(() => filteredEntries.value.slice((currentPage.value - 1) * pageSize, currentPage.value * pageSize));
-watch([view, section, query, sort], () => { currentPage.value = 1; });
-watch(pageCount, value => { currentPage.value = Math.min(currentPage.value, value); });
-
-function goPage(page: number) {
-  currentPage.value = Math.max(1, Math.min(pageCount.value, page));
-  void nextTick(() => {
-    results.value?.focus({ preventScroll: true });
-    results.value?.scrollIntoView({ block: 'start' });
-  });
-}
 function resetFilters() {
   query.value = '';
   section.value = 'all';
@@ -158,37 +143,39 @@ const progressValue = (value: number | undefined) => Math.max(0, Math.min(100, M
       </div>
     </header>
 
-    <div class="center-tabs" role="group" aria-label="文档视图">
-      <button v-for="option in views" :key="option.value" type="button" :aria-pressed="view === option.value" :class="{ selected: view === option.value }" @click="changeView(option.value)">
-        {{ option.label }} <span>{{ viewCounts[option.value] }}</span>
-      </button>
-    </div>
-
-    <section class="center-filters" aria-label="文档筛选">
-      <div class="center-controls">
-        <label class="center-input">
-          <span>标题筛选</span>
-          <span class="search-field">
-            <svg width="18" height="18" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.7" fill="none" stroke-linecap="round" aria-hidden="true"><circle cx="10.8" cy="10.8" r="6.8"/><path d="m16 16 4.5 4.5"/></svg>
-            <input v-model="query" type="search" autocomplete="off" placeholder="输入文档标题或文件名" />
-          </span>
-        </label>
-        <div class="center-input center-sort">
-          <label for="center-sort-select">排序方式</label>
-          <UiSelect id="center-sort-select" v-model="sort" :options="sortOptions" label="排序方式" />
-        </div>
-      </div>
-      <div class="center-sections" role="group" aria-label="文档分类">
-        <button v-for="option in sectionOptions" :key="option.value" type="button" :aria-pressed="section === option.value" :class="{ selected: section === option.value }" @click="changeSection(option.value)">
-          {{ option.label }} <span>{{ counts[option.value] }}</span>
+    <div class="center-filter-bar">
+      <div class="center-tabs" role="group" aria-label="文档视图">
+        <button v-for="option in views" :key="option.value" type="button" :aria-pressed="view === option.value" :class="{ selected: view === option.value }" @click="changeView(option.value)">
+          {{ option.label }} <span>{{ viewCounts[option.value] }}</span>
         </button>
       </div>
-      <p v-if="view !== 'all'" class="center-note">{{ view === 'recent' ? '阅读记录和进度' : '收藏' }}仅保存在当前浏览器，不会上传或跨设备同步。</p>
-    </section>
 
-    <section ref="results" tabindex="-1" class="center-results" aria-label="文档列表">
+      <section class="center-filters" aria-label="文档筛选">
+        <div class="center-controls">
+          <label class="center-input">
+            <span>标题筛选</span>
+            <span class="search-field">
+              <svg width="18" height="18" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.7" fill="none" stroke-linecap="round" aria-hidden="true"><circle cx="10.8" cy="10.8" r="6.8"/><path d="m16 16 4.5 4.5"/></svg>
+              <input v-model="query" type="search" autocomplete="off" placeholder="输入文档标题或文件名" />
+            </span>
+          </label>
+          <div class="center-input center-sort">
+            <label for="center-sort-select">排序方式</label>
+            <UiSelect id="center-sort-select" v-model="sort" :options="sortOptions" label="排序方式" />
+          </div>
+        </div>
+        <div class="center-sections" role="group" aria-label="文档分类">
+          <button v-for="option in sectionOptions" :key="option.value" type="button" :aria-pressed="section === option.value" :class="{ selected: section === option.value }" @click="changeSection(option.value)">
+            {{ option.label }} <span>{{ counts[option.value] }}</span>
+          </button>
+        </div>
+        <p v-if="view !== 'all'" class="center-note">{{ view === 'recent' ? '阅读记录和进度' : '收藏' }}仅保存在当前浏览器，不会上传或跨设备同步。</p>
+      </section>
+    </div>
+
+    <section class="center-results" aria-label="文档列表">
       <div class="results-heading">
-        <p role="status" aria-live="polite">{{ view === 'all' ? '找到' : '显示' }} <strong>{{ filteredEntries.length }}</strong> 篇文档<span v-if="pageCount > 1"> · 第 {{ currentPage }} / {{ pageCount }} 页</span></p>
+        <p role="status" aria-live="polite">{{ view === 'all' ? '找到' : '显示' }} <strong>{{ filteredEntries.length }}</strong> 篇文档</p>
         <div v-if="view === 'recent' && recent.length" class="clear-controls">
           <template v-if="confirmClear">
             <span>确定清空本机记录？</span>
@@ -198,8 +185,8 @@ const progressValue = (value: number | undefined) => Math.max(0, Math.min(100, M
           <button v-else type="button" class="text-control" @click="confirmClear = true">清空记录</button>
         </div>
       </div>
-      <div v-if="pageEntries.length" class="center-grid">
-        <article v-for="entry in pageEntries" :key="entry.doc.url" class="document-card">
+      <div v-if="filteredEntries.length" class="center-grid">
+        <article v-for="entry in filteredEntries" :key="entry.doc.url" class="document-card">
           <a class="card-main" :href="withBase(entry.doc.url)">
             <span class="card-topic">
               <UiIcon name="file" :size="16" />
@@ -233,11 +220,6 @@ const progressValue = (value: number | undefined) => Math.max(0, Math.min(100, M
         <button v-if="!entries.length && view !== 'all'" type="button" class="empty-action" @click="changeView('all')">浏览全部文档</button>
         <button v-else-if="query || section !== 'all'" type="button" class="empty-action" @click="resetFilters">清除筛选</button>
       </div>
-      <nav v-if="pageCount > 1" class="center-pagination" aria-label="文档列表分页">
-        <button type="button" :disabled="currentPage === 1" @click="goPage(currentPage - 1)">上一页</button>
-        <span>第 {{ currentPage }} / {{ pageCount }} 页</span>
-        <button type="button" :disabled="currentPage === pageCount" @click="goPage(currentPage + 1)">下一页</button>
-      </nav>
     </section>
   </main>
 </template>
@@ -269,12 +251,30 @@ const progressValue = (value: number | undefined) => Math.max(0, Math.min(100, M
 .center-hero-content p { color: var(--vp-c-text-2); font-size: 15px; line-height: 1.75; }
 .center-total { display: flex; align-items: baseline; gap: 7px; color: var(--vp-c-text-2); white-space: nowrap; font-size: 13px; }
 .center-total strong { color: var(--vp-c-brand-1); font-size: 34px; font-variant-numeric: tabular-nums; font-weight: 700; line-height: 1.2; }
-.center-tabs { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; margin: 28px 0 20px; padding-bottom: 12px; border-bottom: 1px solid var(--ms-border, var(--vp-c-divider)); }
-.center-tabs button, .center-sections button, .center-pagination button { display: inline-flex; align-items: center; justify-content: center; gap: 8px; border: 1px solid transparent; border-radius: var(--ms-form-radius, 8px); font-size: 14px; font-weight: 500; line-height: var(--ms-form-line-height, 20px); padding: 8px var(--ms-form-padding, 12px); min-height: var(--ms-form-height, 44px); color: var(--vp-c-text-2); cursor: pointer; }
+/* 吸顶层保持在导航下面，使用不透明背景覆盖滚动经过的卡片。 */
+.center-filter-bar {
+  --center-sticky-top: var(--vp-layout-top-height, 0px);
+  position: sticky;
+  top: var(--center-sticky-top);
+  z-index: calc(var(--vp-z-index-nav, 30) - 1);
+  margin: 28px 0 24px;
+  padding: 12px 0 16px;
+  max-height: calc(100svh - var(--center-sticky-top) - 80px);
+  overflow-y: auto;
+  background: var(--vp-c-bg);
+  border-bottom: 1px solid var(--ms-border, var(--vp-c-divider));
+}
+@media (min-width: 60rem) {
+  .center-filter-bar {
+    --center-sticky-top: calc(var(--vp-nav-height) + var(--vp-layout-top-height, 0px));
+  }
+}
+.center-tabs { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; margin: 0 0 20px; padding-bottom: 12px; border-bottom: 1px solid var(--ms-border, var(--vp-c-divider)); }
+.center-tabs button, .center-sections button { display: inline-flex; align-items: center; justify-content: center; gap: 8px; border: 1px solid transparent; border-radius: var(--ms-form-radius, 8px); font-size: 14px; font-weight: 500; line-height: var(--ms-form-line-height, 20px); padding: 8px var(--ms-form-padding, 12px); min-height: var(--ms-form-height, 44px); color: var(--vp-c-text-2); cursor: pointer; }
 .center-tabs button span, .center-sections button span { font-size: 12px; font-variant-numeric: tabular-nums; }
 .center-tabs button:hover, .center-sections button:hover { background: var(--vp-c-bg-soft); color: var(--vp-c-text-1); }
 .center-tabs button.selected, .center-sections button.selected { color: var(--vp-c-brand-1); background: var(--vp-c-brand-soft); border-color: var(--vp-c-brand-1); }
-.center-filters { display: grid; gap: 16px; margin-bottom: 24px; }
+.center-filters { display: grid; gap: 16px; }
 .center-controls { display: grid; grid-template-columns: minmax(0, 1fr) minmax(180px, 240px); gap: 16px; }
 .center-input { display: grid; gap: 8px; min-width: 0; color: var(--vp-c-text-2); font-size: 13px; line-height: var(--ms-form-line-height, 20px); }
 /* 搜索框与共享下拉组件保持同一高度和视觉边距。 */
@@ -319,10 +319,6 @@ const progressValue = (value: number | undefined) => Math.max(0, Math.min(100, M
 .center-empty p { font-size: 14px; line-height: 1.65; }
 .empty-action { margin-top: 4px; min-height: var(--ms-form-height, 44px); padding: 8px 16px; border: 1px solid var(--vp-c-brand-1); color: var(--vp-c-brand-1); border-radius: var(--ms-form-radius, 8px); cursor: pointer; font-size: 14px; font-weight: 500; line-height: var(--ms-form-line-height, 20px); }
 .empty-action:hover { background: var(--vp-c-brand-soft); }
-.center-pagination { display: flex; align-items: center; justify-content: center; flex-wrap: wrap; gap: 12px; padding-top: 24px; color: var(--vp-c-text-2); font-size: 13px; font-variant-numeric: tabular-nums; }
-.center-pagination button { border-color: var(--ms-border, var(--vp-c-divider)); color: var(--vp-c-text-1); }
-.center-pagination button:not(:disabled):hover { color: var(--vp-c-brand-1); background: var(--vp-c-brand-soft); }
-.center-pagination button:disabled { opacity: .5; cursor: not-allowed; }
 .document-center :is(a, button):focus-visible { outline: 2px solid var(--vp-c-brand-1); outline-offset: 2px; }
 @media (max-width: 900px) { .center-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 @media (max-width: 600px) {
@@ -330,7 +326,25 @@ const progressValue = (value: number | undefined) => Math.max(0, Math.min(100, M
   .center-hero { padding: 24px 20px; }
   .center-hero-content { align-items: flex-start; flex-direction: column; gap: 12px; }
   .center-total strong { font-size: 28px; }
-  .center-tabs { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; margin: 20px 0 16px; }
+  /* 吸顶层保持在导航下面，使用不透明背景覆盖滚动经过的卡片。 */
+.center-filter-bar {
+  --center-sticky-top: var(--vp-layout-top-height, 0px);
+  position: sticky;
+  top: var(--center-sticky-top);
+  z-index: calc(var(--vp-z-index-nav, 30) - 1);
+  margin: 28px 0 24px;
+  padding: 12px 0 16px;
+  max-height: calc(100svh - var(--center-sticky-top) - 80px);
+  overflow-y: auto;
+  background: var(--vp-c-bg);
+  border-bottom: 1px solid var(--ms-border, var(--vp-c-divider));
+}
+@media (min-width: 60rem) {
+  .center-filter-bar {
+    --center-sticky-top: calc(var(--vp-nav-height) + var(--vp-layout-top-height, 0px));
+  }
+}
+.center-tabs { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; margin: 0 0 16px; }
   .center-tabs button { min-width: 0; padding-inline: 4px; font-size: 13px; min-height: var(--ms-form-height, 44px); gap: 4px; flex-wrap: wrap; }
   .center-controls { grid-template-columns: 1fr; gap: 12px; }
   .center-grid { grid-template-columns: 1fr; }

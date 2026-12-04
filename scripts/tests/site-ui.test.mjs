@@ -36,6 +36,15 @@ test('真实文档路由均发布且不被新功能页混入目录', () => {
   }
 });
 
+test('文档中心一次展示完整目录，不再截断为分页结果', () => {
+  const center = readHtml('document-center', 'index.html');
+  assert.equal((center.match(/class="document-card"/g) || []).length, documents.length);
+  for (const doc of documents) {
+    assert.ok(center.includes(`href="${doc.url}"`), `文档列表缺少 ${doc.relative}`);
+  }
+  assert.doesNotMatch(center, /文档列表分页|center-pagination|上一页|下一页/);
+});
+
 test('现有文章构建保留侧栏、搜索、阅读工具和章节导航', () => {
   const doc = documents.find(item => item.relative === 'learn/Webpack.md') || documents[0];
   const relative = decodeURIComponent(doc.url.replace(/^\//, ''));
