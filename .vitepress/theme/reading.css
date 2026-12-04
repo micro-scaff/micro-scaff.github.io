@@ -246,3 +246,30 @@
     transition: none;
   }
 }
+
+/* Link destination is conveyed by both underline style and a decorative icon. */
+.Layout .VPDoc .vp-doc a.doc-link-internal {
+  text-decoration-style: solid;
+}
+
+.Layout .VPDoc .vp-doc a.doc-link-external {
+  text-decoration-style: dashed;
+  text-decoration-thickness: 1px;
+}
+
+.Layout .VPDoc .vp-doc a.doc-link-external:not(:has(img, svg))::after {
+  display: inline-block;
+  width: 1.2em;
+  height: 1.2em;
+  margin-left: 0.2em;
+  vertical-align: -0.05em;
+  background-color: currentColor;
+  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M14 3h7v7M21 3 10 14M10 3H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-5'/%3E%3C/svg%3E") center / contain no-repeat;
+  content: "";
+}
+
+/* A new tab does not make an internal reference an external website. */
+.Layout .VPDoc .vp-doc a.doc-link-internal::after,
+.Layout .VPDoc .vp-doc a.doc-link-protocol::after {
+  display: none;
+}

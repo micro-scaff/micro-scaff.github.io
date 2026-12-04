@@ -11,6 +11,7 @@ import {
   menuProject,
   menuExternalLink
 } from "./menu/index.ts";
+import { linkKindPlugin } from "./markdown/link-kind.ts";
 import { mermaidMarkdownPlugin } from "./markdown/mermaid.ts";
 import { createSourcePreviewPlugin } from "./markdown/source-preview.ts";
 
@@ -113,6 +114,7 @@ const config = async (): Promise<UserConfig<ThemeConfig>> => {
       // 具体渲染放在浏览器端执行，避免 Mermaid 访问 DOM 时破坏 SSR 构建。
       config: markdown => {
         markdown.use(mermaidMarkdownPlugin);
+        markdown.use(linkKindPlugin);
         markdown.use(sourcePreviewPlugin);
       }
     },
