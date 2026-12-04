@@ -1,3 +1,7 @@
+/**
+ * 目录菜单构建器：将实际文档树转换为 VitePress 侧栏项目。
+ * 菜单构建与页面渲染分离，链接仍指向原始文档路由，避免显示名称参与路径计算。
+ */
 import fs from "fs";
 import path from "path";
 import type {

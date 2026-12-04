@@ -1,3 +1,7 @@
+/**
+ * 阅读状态共享层：收藏、最近阅读与偏好在当前浏览器持久化。
+ * 首次客户端读取时校验历史数据；存储受限时继续保留当前会话状态，服务端不访问 window。
+ */
 import { onMounted, ref } from "vue";
 import { findDocument } from "./document-catalog";
 import {

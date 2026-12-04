@@ -1,4 +1,8 @@
 <script setup lang="ts">
+/**
+ * URL 参数工作区：先解析来源，再独立编辑地址、查询项和片段。
+ * 参数用稳定 id 标识，重复键和空值按数组保留；生成结果只编码参数，不访问目标网址。
+ */
 import { computed, nextTick, ref } from 'vue';
 import { MAX_URL_LENGTH, MAX_URL_PARAMS, parseUrlQuery, buildUrlQuery } from './url-query.mjs';
 

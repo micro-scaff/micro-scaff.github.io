@@ -1,4 +1,8 @@
 <script setup lang="ts">
+/**
+ * Markdown 记事工作区：编辑内容经防抖写入本地草稿，切换文件前立即保存。
+ * 文件列表、当前编辑和预览分开维护；存储异常通过界面提示，避免把失败误认为已保存。
+ */
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue';
 import { useRouter } from 'vitepress';
 import UiIcon from '../UiIcon.vue';

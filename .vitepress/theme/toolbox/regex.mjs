@@ -1,3 +1,7 @@
+/**
+ * 正则匹配模型：限制输入和结果数量，处理空匹配及 Unicode 字符的游标推进。
+ * 实际运行由 Worker 隔离；高亮返回文本片段，由 Vue 转义渲染而不是插入用户 HTML。
+ */
 export const MAX_REGEX_PATTERN = 500;
 export const MAX_REGEX_TEXT = 20_000;
 export const MAX_REGEX_RESULTS = 200;

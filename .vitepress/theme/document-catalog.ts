@@ -1,3 +1,7 @@
+/**
+ * 文档目录适配层：使用构建生成的目录提供查找、推荐和展示数据。
+ * 目录是页面导航与阅读状态的共同依据，功能页不应作为普通文章加入列表。
+ */
 import catalog from '../generated/documents.json';
 import { normalizeDocumentUrl } from '../document-paths';
 

@@ -1,4 +1,8 @@
 <script setup lang="ts">
+/**
+ * 文本规则编辑器：原文和处理结果分别保存，处理过程不会覆盖输入。
+ * 记录生成结果时的原文与规则签名；任一变化都将结果标记为待更新，防止误复制旧结果。
+ */
 import { computed, ref } from 'vue';
 import { MAX_TEXT_LENGTH } from './utilities.mjs';
 import { countText, defaultTextRules, processText, MAX_TEXT_SEPARATOR_LENGTH } from './text-tools.mjs';

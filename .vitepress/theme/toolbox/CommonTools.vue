@@ -1,21 +1,23 @@
 <script setup lang="ts">
-import { ref } from 'vue';
+import { ref, watch } from 'vue';
 import NetworkLookup from './NetworkLookup.vue';
 import TextWorkspace from './TextWorkspace.vue';
 
 type CommonToolId = 'ip' | 'dns' | 'text';
-defineProps<{ fullscreen?: boolean }>();
-const emit = defineEmits<{ copy: [value: string]; change: [] }>();
+const props = defineProps<{ fullscreen?: boolean; subtool?: CommonToolId }>();
+const emit = defineEmits<{ copy: [value: string]; change: [id: CommonToolId] }>();
 const tabs: { id: CommonToolId; label: string }[] = [
   { id: 'ip', label: 'IP 查询' },
   { id: 'dns', label: 'DNS 查询' },
   { id: 'text', label: '文本处理' }
 ];
-const active = ref<CommonToolId>('ip');
+// 父级负责 URL 状态，本组件保留三个工作区实例；恢复标签不会触发联网查询。
+const active = ref<CommonToolId>(props.subtool || 'ip');
+watch(() => props.subtool, id => { if (id) active.value = id; });
 function choose(id: CommonToolId) {
   if (active.value === id) return;
   active.value = id;
-  emit('change');
+  emit('change', id);
 }
 </script>
 

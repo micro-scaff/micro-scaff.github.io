@@ -1,3 +1,7 @@
+/**
+ * 外部查询适配层：构建固定服务地址、校验公开 IP / 域名，并规范化响应。
+ * 请求不携带登录凭据，不自动重试；超时与主动取消共用 AbortController，最终统一清理监听。
+ */
 // The anonymous ipapi.is endpoint and public DNS JSON services require no keys.
 // A single, explicitly requested lookup is sent directly from the user's browser.
 const IP_ENDPOINT = 'https://api.ipapi.is/';
@@ -26,6 +30,7 @@ function ipv4Octets(input) {
 }
 
 // Reject obvious non-public addresses locally, before the external request.
+// 此处仅判定适合归属地查询的公网地址；不会向输入地址发起连接。
 export function normalizePublicIp(input) {
   const text = String(input ?? '').trim();
   const bytes = ipv4Octets(text);
@@ -117,6 +122,7 @@ export function parseIpLookup(data) {
   };
 }
 
+// DNS 协议状态与 HTTP 状态独立：HTTP 成功仍可能返回 NXDOMAIN 或 SERVFAIL。
 export function parseDnsLookup(data) {
   if (!data || typeof data !== 'object' || !Number.isInteger(data.Status)) throw new Error('DNS 服务返回了无效结果。');
   const status = data.Status;
@@ -172,6 +178,7 @@ export async function fetchLookupJson(url, {
     if (signal?.aborted) throw new Error('已取消查询。');
     throw error;
   } finally {
+    // 成功、失败、取消都必须清理计时器，避免完成后再次触发中止。
     clearTimeout(timer);
     signal?.removeEventListener('abort', abort);
   }

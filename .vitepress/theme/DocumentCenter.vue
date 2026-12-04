@@ -1,4 +1,8 @@
 <script setup lang="ts">
+/**
+ * 文档中心：按检索条件和分类筛选目录，提供进入真实文章的统一入口。
+ * 展示数据以文档目录为准，筛选仅作用于当前视图，不修改实际文档或导航配置。
+ */
 import { computed, nextTick, onMounted, ref, watch } from 'vue';
 import { useRoute, useRouter, withBase } from 'vitepress';
 import UiIcon from './UiIcon.vue';

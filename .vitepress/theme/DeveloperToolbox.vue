@@ -4,6 +4,7 @@ import MarkdownWorkspace from './toolbox/MarkdownWorkspace.vue';
 import DiffWorkspace from './toolbox/DiffWorkspace.vue';
 import UrlQueryWorkspace from './toolbox/UrlQueryWorkspace.vue';
 import CommonTools from './toolbox/CommonTools.vue';
+import { readToolRoute, writeToolRoute } from './toolbox/tool-route.mjs';
 import {
   MAX_TEXT_LENGTH, MAX_ENCODED_TEXT_LENGTH,
   transformJson, dateFromTimestamp, dateFromText, describeDate, formatDateInput,
@@ -24,7 +25,9 @@ const tools: { id: ToolId; name: string; description: string; icon: string }[] =
   { id: 'markdown', name: 'Markdown 预览', description: '本地记事、实时预览与文件导出', icon: 'M3 6h18v12H3V6Zm3 9V9l3 3 3-3v6m4-5v5m-2-2 2 2 2-2' },
   { id: 'common', name: '常用工具集', description: 'IP 查询、DNS 查询与文本处理', icon: 'M3 7h18v13H3zM8 7V4h8v3M3 12h18M10 11v3h4v-3' }
 ];
+// 服务端和首次客户端渲染统一使用默认标签，挂载后再恢复地址状态，避免水合不一致。
 const active = ref<ToolId>('json');
+const commonSubtool = ref<'ip' | 'dns' | 'text'>('ip');
 const markdownVisited = ref(false);
 const diffVisited = ref(false);
 const urlVisited = ref(false);
@@ -49,8 +52,8 @@ function syncFullscreen() {
   nativeFullscreen.value = !!panel.value && document.fullscreenElement === panel.value;
 }
 
-// Browsers without the element Fullscreen API (including some mobile browsers)
-// still get a viewport-sized editor, without remounting the current draft.
+// 部分移动浏览器不支持元素全屏，使用固定定位模拟全屏。
+// 仅调整容器，不销毁编辑器，从而保留草稿、选区和滚动状态。
 function enterViewportFullscreen() {
   if (!mounted || !canFullscreen.value || viewportFullscreen.value) return;
   savedOverflow = { root: document.documentElement.style.overflow, body: document.body.style.overflow };
@@ -121,11 +124,14 @@ function onFullscreenKeydown(event: KeyboardEvent) {
 
 onMounted(() => {
   mounted = true;
+  restoreToolRoute();
+  window.addEventListener('popstate', restoreToolRoute);
   document.addEventListener('fullscreenchange', syncFullscreen);
   document.addEventListener('keydown', onFullscreenKeydown);
 });
 onBeforeUnmount(() => {
   mounted = false;
+  window.removeEventListener('popstate', restoreToolRoute);
   document.removeEventListener('fullscreenchange', syncFullscreen);
   document.removeEventListener('keydown', onFullscreenKeydown);
   exitViewportFullscreen();
@@ -145,7 +151,7 @@ async function copyText(value: string) {
   }
 }
 
-// JSON
+// JSON：统一捕获解析错误；失败时清空旧结果，避免误复制上一次的输出。
 const jsonInput = ref('');
 const jsonOutput = ref('');
 function runJson(action: 'format' | 'compress' | 'validate') {
@@ -158,7 +164,7 @@ function runJson(action: 'format' | 'compress' | 'validate') {
 function clearJson() { jsonInput.value = ''; jsonOutput.value = ''; resetFeedback(); }
 function sampleJson() { clearJson(); jsonInput.value = '{"name":"Micro Scaff","tags":["Vue","VitePress"],"published":true}'; }
 
-// Timestamp
+// 日期时间：转换方向、时间戳单位、输入时区分别指定，原始毫秒精度不受显示格式影响。
 const stampInput = ref('');
 const stampUnit = ref<'seconds' | 'milliseconds'>('milliseconds');
 const dateInput = ref('');
@@ -188,7 +194,7 @@ function sampleDate() {
   dateInput.value = formatDateInput(now, dateZone.value);
 }
 
-// Color
+// 颜色：文本输入和取色器走同一转换函数，保证不同入口产生一致的格式。
 const colorInput = ref('');
 const colorResult = ref<ReturnType<typeof convertColor> | null>(null);
 const colorFields = computed(() => colorResult.value ? [
@@ -205,11 +211,12 @@ function pickColor(event: Event) { colorInput.value = (event.target as HTMLInput
 function clearColor() { colorInput.value = ''; colorResult.value = null; resetFeedback(); }
 function sampleColor() { clearColor(); colorInput.value = '#4F46E5'; runColor(); }
 
-// Encodings and URL parameters share one entry; preserve both workspaces.
+// 编码转换与 URL 参数编辑共用入口，分别保存输入，切换子标签时仅清除提示信息。
 const encodingSubtool = ref<'encode' | 'url'>('encode');
 function chooseEncodingSubtool(id: 'encode' | 'url') {
   if (id === 'url') urlVisited.value = true;
   encodingSubtool.value = id;
+  updateToolRoute();
   resetFeedback();
 }
 const encodingMode = ref<'url' | 'base64'>('url');
@@ -225,7 +232,7 @@ function sampleEncoding() { clearEncoding(); encodingInput.value = 'Micro Scaff 
 function reuseEncodingOutput() { encodingInput.value = encodingOutput.value; encodingOutput.value = ''; resetFeedback(); }
 watch(encodingMode, () => { encodingOutput.value = ''; resetFeedback(); });
 
-// Regex: run user-entered patterns in a worker; no arbitrary pattern is run on main thread.
+// 正则：用户表达式在独立 Worker 中运行，使用超时和取消机制避免复杂回溯阻塞页面。
 const regexPattern = ref('');
 const regexFlags = ref<string[]>(['g']);
 const availableFlags = [
@@ -285,12 +292,45 @@ watch([regexPattern, regexFlags, regexText, active, regexRealtime], () => {
 }, { deep: true });
 onBeforeUnmount(stopRegex);
 
-// Preserve unsaved edits in memory even when switching utilities or storage is unavailable.
+// 重型工作区首次使用时才挂载；之后通过 v-show 隐藏，切换工具时保留内存中的编辑内容。
 function chooseTool(id: ToolId) {
   if (id === 'markdown') markdownVisited.value = true;
   if (id === 'diff') diffVisited.value = true;
   if (id === 'common') commonVisited.value = true;
   active.value = id;
+  updateToolRoute();
+}
+
+// 地址只记录标签，不保存输入内容。replaceState 不触发导航、重挂载或页面滚动。
+// 保留路由器已有的 history.state；浏览器限制 history 时，标签仍然可以正常使用。
+function updateToolRoute() {
+  if (!mounted) return;
+  const subtool = active.value === 'encoding' ? encodingSubtool.value : commonSubtool.value;
+  try {
+    const next = writeToolRoute(window.location.href, active.value, subtool);
+    if (next !== window.location.pathname + window.location.search + window.location.hash) {
+      window.history.replaceState(window.history.state, '', next);
+    }
+  } catch { /* 地址写入失败不应影响本地工具和正在编辑的内容。 */ }
+}
+
+// 刷新和浏览器前进/后退都从地址恢复；直接赋值避免恢复时再次改写历史。
+function restoreToolRoute() {
+  const route = readToolRoute(window.location.href);
+  if (route.tool === 'encoding') {
+    encodingSubtool.value = route.subtool as 'encode' | 'url';
+    if (route.subtool === 'url') urlVisited.value = true;
+  }
+  if (route.tool === 'common') commonSubtool.value = route.subtool as 'ip' | 'dns' | 'text';
+  if (route.tool === 'markdown') markdownVisited.value = true;
+  if (route.tool === 'diff') diffVisited.value = true;
+  if (route.tool === 'common') commonVisited.value = true;
+  active.value = route.tool as ToolId;
+}
+function chooseCommonSubtool(id: 'ip' | 'dns' | 'text') {
+  commonSubtool.value = id;
+  resetFeedback();
+  updateToolRoute();
 }
 </script>
 
@@ -438,7 +478,7 @@ function chooseTool(id: ToolId) {
       <MarkdownWorkspace v-if="markdownVisited" v-show="active === 'markdown'" :active="active === 'markdown'" :fullscreen="fullscreen && active === 'markdown'" @copy="copyText" />
       <DiffWorkspace v-if="diffVisited" v-show="active === 'diff'" :active="active === 'diff'" :fullscreen="fullscreen && active === 'diff'" />
       <UrlQueryWorkspace v-if="urlVisited" v-show="active === 'encoding' && encodingSubtool === 'url'" @copy="copyText" />
-      <CommonTools v-if="commonVisited" v-show="active === 'common'" :fullscreen="fullscreen && active === 'common'" @copy="copyText" @change="resetFeedback" />
+      <CommonTools v-if="commonVisited" v-show="active === 'common'" :fullscreen="fullscreen && active === 'common'" :subtool="commonSubtool" @copy="copyText" @change="chooseCommonSubtool" />
 
       <div v-if="notice" class="toolbox-notice" :class="notice.kind" :role="notice.kind === 'error' ? 'alert' : 'status'">{{ notice.text }}</div>
       <div v-if="clipboardNotice" class="toolbox-notice" :class="clipboardNotice.kind" :role="clipboardNotice.kind === 'error' ? 'alert' : 'status'">{{ clipboardNotice.text }}</div>

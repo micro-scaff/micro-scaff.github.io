@@ -1,4 +1,8 @@
 <script setup lang="ts">
+/**
+ * 差异对比界面：计算交给 Worker，主线程仅维护输入、任务状态和结果视图。
+ * 长文件按固定行高渲染可见窗口，前后占位保留完整滚动高度；原始行号不随筛选改变。
+ */
 import { computed, onBeforeUnmount, onMounted, ref, shallowRef, watch } from 'vue';
 import { MAX_DIFF_LENGTH, MAX_DIFF_LINES } from './diff.mjs';
 import { DIFF_ROW_HEIGHT, formatDiffLine, getDiffLineColumns, getDiffWindow, getUnifiedRows } from './diff-viewport.mjs';
@@ -60,6 +64,7 @@ const hasLineEscapes = computed(() => comparedRows.value.some(row => [row.left, 
 
 // The fixed row height and spacers together preserve the full result's scroll
 // extent. Only a small window plus overscan is mounted, without paging.
+// 隐藏恢复、窗口缩放和全屏切换都会改变可视高度，统一重新测量。
 function measureViewport() {
   const element = resultScroller.value;
   if (!element || !element.clientHeight) return;
@@ -85,6 +90,7 @@ function stopWorker() {
   worker = null;
   pending.value = false;
 }
+// 输入变化后立刻终止旧任务并移除旧结果，防止结果与当前输入不对应。
 function invalidateResult() {
   stopWorker();
   result.value = null;

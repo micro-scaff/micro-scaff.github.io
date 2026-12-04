@@ -1,3 +1,7 @@
+/**
+ * 构建期文档目录生成：汇总文章元数据，供首页、文档中心和阅读辅助功能共用。
+ * 生成结果属于派生数据；维护时修改采集规则与来源，避免手动编辑生成文件。
+ */
 import fs from 'node:fs';
 import path from 'node:path';
 import { execFileSync } from 'node:child_process';

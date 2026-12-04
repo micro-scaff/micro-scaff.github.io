@@ -1,3 +1,7 @@
+/**
+ * 差异计算核心：代码按原文逐行比较，JSON 先生成保留数值精度的规范视图。
+ * 输入长度、行数及动态规划空间均有上限，防止超长内容耗尽浏览器资源。
+ */
 // The diff runs in a dedicated worker. Keep both the input and the
 // dynamic-programming table bounded so pasting a large file cannot exhaust it.
 export const MAX_DIFF_LENGTH = 100_000;

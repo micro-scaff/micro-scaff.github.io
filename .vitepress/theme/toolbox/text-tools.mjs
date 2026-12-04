@@ -1,3 +1,7 @@
+/**
+ * 文本处理核心：分隔、去空白、删空项、大小写、去重、排序、拼接按固定顺序执行。
+ * 去重保留首次出现位置；拼接前检查结果长度，避免自定义分隔符导致内存异常增长。
+ */
 import { MAX_TEXT_LENGTH } from './utilities.mjs';
 
 export const MAX_TEXT_SEPARATOR_LENGTH = 32;

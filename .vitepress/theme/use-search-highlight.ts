@@ -1,3 +1,7 @@
+/**
+ * 搜索定位高亮：负责文章跳转后的匹配标记及清理，配合路由变化重新定位。
+ * 定时器和异步任务需随页面生命周期释放，避免旧页面操作影响新文章。
+ */
 import { nextTick, onMounted, onUnmounted, watch } from 'vue';
 import Mark from 'mark.js';
 import { onContentUpdated, useData, useRoute, withBase } from 'vitepress';

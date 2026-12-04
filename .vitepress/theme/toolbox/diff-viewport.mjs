@@ -1,3 +1,7 @@
+/**
+ * 虚拟滚动模型：根据滚动距离和视口高度计算可见行，再增加预渲染缓冲。
+ * 上占位 + 渲染行 + 下占位始终等于总高度；行高需与组件 CSS 同步。
+ */
 // Match the CSS row height via --diff-row-height. The sticky column header
 // occupies the same space it would in normal flow, so scrollTop is also the
 // body offset of the first row that isn't covered by the header.

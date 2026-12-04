@@ -1,4 +1,8 @@
 <script setup lang="ts">
+/**
+ * 首页概览：组合知识分类、精选内容、最近更新与个人阅读入口。
+ * 文档信息来自生成目录，个人阅读状态由浏览器恢复，避免把本地偏好写入静态页面。
+ */
 import { computed } from "vue";
 import { withBase } from "vitepress";
 import UiIcon from "./UiIcon.vue";

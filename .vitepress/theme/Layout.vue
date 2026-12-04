@@ -1,4 +1,8 @@
 <script setup lang="ts">
+/**
+ * 站点布局组合层：在默认布局插槽中接入搜索、首页、阅读和预览辅助组件。
+ * 页面级功能在各自组件内维护生命周期，避免跨文章导航后残留监听和界面状态。
+ */
 import type { DefaultTheme as DefaultThemeTypes } from "vitepress";
 
 import DefaultTheme from "vitepress/theme";

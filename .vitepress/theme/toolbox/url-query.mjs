@@ -1,3 +1,7 @@
+/**
+ * URL 查询模型：保留地址和片段的原始形式，查询项解码为有序键值对。
+ * 不使用对象存参数，以免丢失重复键；重建时统一按表单查询编码规则编码。
+ */
 /** Local URL/query parsing. These helpers only process strings; they never navigate. */
 export const MAX_URL_LENGTH = 100_000;
 export const MAX_URL_PARAMS = 500;

@@ -1,3 +1,7 @@
+/**
+ * 安全 Markdown 预览：将解析结果转为受控 Vue 节点，原始 HTML 只作为文本展示。
+ * 外链和图片不主动加载，避免临时笔记预览意外请求第三方资源。
+ */
 import { h } from 'vue';
 import { marked } from 'marked';
 import { MAX_MARKDOWN_LENGTH } from './utilities.mjs';

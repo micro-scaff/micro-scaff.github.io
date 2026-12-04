@@ -1,3 +1,7 @@
+/**
+ * 草稿存储模型：集中处理文件名规范化、容量限制、数据校验与本地持久化。
+ * 组件通过这些纯函数修改记录；读入的历史数据仍需校验，不能假定 localStorage 内容有效。
+ */
 import { MAX_MARKDOWN_LENGTH } from './utilities.mjs';
 
 export const DRAFT_STORAGE_KEY = 'micro-scaff:markdown-drafts:v1';

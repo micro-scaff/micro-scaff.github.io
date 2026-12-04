@@ -1,3 +1,7 @@
+/**
+ * 站点构建配置：集中设置路由、导航、搜索、Markdown 扩展与主题参数。
+ * 文档目录和项目页面由构建脚本准备，改动菜单时应保持页面路径与生成内容一致。
+ */
 import type {
   DefaultTheme,
   UserConfig

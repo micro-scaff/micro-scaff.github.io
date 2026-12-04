@@ -1,4 +1,8 @@
 <script setup lang="ts">
+/**
+ * IP / DNS 查询共用界面，通过 kind 区分输入校验、服务来源和结果格式。
+ * 仅表单提交时联网；每次请求分配编号，取消后旧请求的异步回调不能覆盖当前状态。
+ */
 import { computed, onBeforeUnmount, ref } from 'vue';
 import {
   IP_SOURCE, DNS_SOURCES, DNS_TYPES,
@@ -109,6 +113,7 @@ async function run(currentIp = false) {
     }
   }
 }
+// 先使请求编号失效，再中止网络；即使响应恰好返回，也不会写入已取消结果。
 function cancel() {
   requestId++;
   controller?.abort();

@@ -1,3 +1,7 @@
+/**
+ * 通用转换函数：JSON、日期、颜色与编码共用输入限制和明确的错误提示。
+ * 日期显示截取到百分之一秒，但底层时间戳和 ISO 结果保留完整毫秒，避免显示规则损坏数据。
+ */
 /** Browser-only developer utilities; pure transforms are shared with the tests. */
 export const MAX_TEXT_LENGTH = 100_000;
 export const MAX_ENCODED_TEXT_LENGTH = MAX_TEXT_LENGTH * 9;
