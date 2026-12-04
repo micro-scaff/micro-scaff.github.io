@@ -1,43 +1,65 @@
 <script setup lang="ts">
+import { computed } from "vue";
 import { withBase } from "vitepress";
 import UiIcon from "./UiIcon.vue";
 import homepage from "../generated/homepage.json";
+import catalog from "../generated/documents.json";
+import { useReadingState } from "./reading-state";
 
-const icons = ["tools", "book", "layers", "project", "agent"];
+const { recent, bookmarks, removeBookmark, resumeUrl } = useReadingState();
+const recentPreview = computed(() => recent.value.slice(0, 3));
+const bookmarkPreview = computed(() => bookmarks.value.slice(0, 3));
 const formatDate = (date: string) => new Intl.DateTimeFormat("zh-CN", { timeZone: "Asia/Shanghai", year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date(date));
+const percent = (value: number) => Math.max(0, Math.min(100, Math.round(value || 0)));
 
 const entries = [
   {
+    icon: "tools",
     title: "工具与组件",
-    description: "从工具函数到工程配置，找到可以直接复用的开发能力。",
-    meta: "@mt-kit/* · Components · Vite",
+    description: "组件库、工具函数与工程配置，沉淀可复用的开发能力。",
     link: "/micro-tools/components.html",
+    section: "micro-tools",
   },
   {
+    icon: "book",
     title: "学习笔记",
-    description: "把零散的技术经验整理成体系，让每次学习都有迹可循。",
-    meta: "JavaScript · CSS · Engineering",
+    description: "从前端基础到工程化实践，系统记录技术知识与经验。",
     link: "/learn/Composition%20API.html",
+    section: "learn",
   },
   {
-    title: "框架生态",
-    description: "Vue、React、Lit 的组件、Hooks 与指令，连接不同技术栈的实践。",
-    meta: "Vue · React · Lit",
-    link: "/micro-tools/packages-vue/vue-components.html",
+    icon: "file",
+    title: "面试资料",
+    description: "技术面试、场景题和方案设计，帮助复习与自我评估。",
+    link: "/interview-files/AI-Agent%E5%89%8D%E7%AB%AF.html",
+    section: "interview-files",
   },
   {
+    icon: "project",
     title: "项目实践",
-    description: "从客户端到服务端，在真实项目中串联接口、数据库与部署方案。",
-    meta: "Web · Server · Deployment",
+    description: "从客户端到服务端，记录实际项目与部署方案。",
     link: "/projects/flow-talk/",
+    section: "projects",
   },
-  {
-    title: "AI Agent",
-    description: "记录 Agent、Skills 与工具调用，探索智能研发的工作方式。",
-    meta: "Agent · Skills · Tooling",
-    link: "/micro-tools/packages-agent/skills.html",
-  },
-];
+].map(entry => {
+  const docs = catalog.documents.filter(doc => doc.section === entry.title);
+  return {
+    ...entry,
+    count: docs.length,
+    link: docs.find(doc => doc.url === entry.link)?.url
+      ?? docs[0]?.url
+      ?? `/document-center/?section=${entry.section}`,
+  };
+});
+
+const topics = [
+  { title: "AI Agent", icon: "agent", relative: "learn/Agent 智能体.md" },
+  { title: "框架生态", icon: "layers", relative: "micro-tools/packages-vue/vue-components.md" },
+  { title: "工程化", icon: "tools", relative: "learn/Webpack.md" },
+].flatMap(topic => {
+  const doc = catalog.documents.find(doc => doc.relative === topic.relative);
+  return doc ? [{ ...topic, link: doc.url }] : [];
+});
 </script>
 
 <template>
@@ -46,29 +68,100 @@ const entries = [
       <div class="home-section-heading">
         <div>
           <p class="home-eyebrow">探索知识库</p>
-          <h2 id="home-explore-title">从这里开始探索</h2>
+          <h2 id="home-explore-title">知识分类</h2>
         </div>
-        <p>沉淀经验，连接知识，回到实践。</p>
+        <a class="home-section-more" :href="withBase('/document-center/')">全部文档 <UiIcon name="arrow" :size="16" /></a>
       </div>
       <div class="home-map">
         <a
           v-for="(entry, index) in entries"
-          :key="entry.link"
+          :key="entry.section"
           :href="withBase(entry.link)"
           class="home-map-card"
           :aria-labelledby="`home-entry-${index}`"
         >
           <div class="home-card-top" aria-hidden="true">
-            <span class="home-category-marker"><UiIcon :name="icons[index]" /><span class="home-card-number">{{ String(index + 1).padStart(2, '0') }}</span></span>
+            <span class="home-category-marker"><UiIcon :name="entry.icon" /></span>
             <UiIcon class="home-card-arrow" name="arrow" />
           </div>
           <h3 :id="`home-entry-${index}`">{{ entry.title }}</h3>
           <p>{{ entry.description }}</p>
-          <span class="home-card-meta">{{ entry.meta }}</span>
+          <span class="home-card-meta"><strong>{{ entry.count }}</strong> 篇文档</span>
+        </a>
+      </div>
+      <div v-if="topics.length" class="home-topic-bar">
+        <span class="home-topic-label">技术专题</span>
+        <a v-for="topic in topics" :key="topic.link" :href="withBase(topic.link)" class="home-topic-link">
+          <UiIcon :name="topic.icon" :size="17" />
+          {{ topic.title }}
         </a>
       </div>
     </section>
-    <div class="home-reading-grid">
+
+    <section class="home-personal" aria-labelledby="home-personal-title">
+      <div class="home-section-heading">
+        <div>
+          <p class="home-eyebrow">本机阅读记录</p>
+          <h2 id="home-personal-title">我的阅读</h2>
+        </div>
+        <p class="home-personal-hint">收藏和进度仅保存在当前浏览器。</p>
+      </div>
+      <div class="home-reading-grid home-personal-grid">
+        <section class="home-reading-panel" aria-labelledby="continue-title">
+          <div class="home-reading-heading personal-heading">
+            <UiIcon name="clock" />
+            <h3 id="continue-title">继续阅读</h3>
+            <a class="home-section-more" :href="withBase('/document-center/?view=recent')">查看记录 <UiIcon name="arrow" :size="16" /></a>
+          </div>
+          <div v-if="!recentPreview.length" class="home-personal-empty">
+            <span class="home-personal-empty-icon"><UiIcon name="book" :size="24" /></span>
+            <p>还没有阅读记录</p>
+            <span>打开文档后，会自动保存你的阅读进度。</span>
+            <a :href="withBase('/document-center/')" class="home-section-more">浏览文档 <UiIcon name="arrow" :size="16" /></a>
+          </div>
+          <a v-for="record in recentPreview" :key="record.url" :href="withBase(resumeUrl(record.url))" class="home-document-link home-resume-link">
+            <UiIcon name="file" :size="19" />
+            <span class="home-document-copy">
+              <span class="home-document-title">{{ record.title }}</span>
+              <span class="home-document-section">{{ record.section }}</span>
+              <span class="home-progress-row">
+                <progress max="100" :value="percent(record.progress)" :aria-label="`${record.title}阅读进度`" />
+                <span class="home-progress-number">{{ percent(record.progress) }}%</span>
+              </span>
+            </span>
+            <UiIcon name="arrow" :size="16" />
+          </a>
+        </section>
+        <section class="home-reading-panel" aria-labelledby="bookmarks-title">
+          <div class="home-reading-heading personal-heading">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 4h12v16l-6-4-6 4z" /></svg>
+            <h3 id="bookmarks-title">我的收藏</h3>
+            <a class="home-section-more" :href="withBase('/document-center/?view=bookmarks')">查看收藏 <UiIcon name="arrow" :size="16" /></a>
+          </div>
+          <div v-if="!bookmarkPreview.length" class="home-personal-empty">
+            <span class="home-personal-empty-icon">
+              <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 4h12v16l-6-4-6 4z" /></svg>
+            </span>
+            <p>收藏重点资料</p>
+            <span>在文档中点击收藏，稍后就能快速找到。</span>
+          </div>
+          <div v-for="record in bookmarkPreview" :key="record.url" class="home-bookmark-item">
+            <a :href="withBase(record.url)" class="home-document-link">
+              <UiIcon name="file" :size="19" />
+              <span class="home-document-copy">
+                <span class="home-document-title">{{ record.title }}</span>
+                <span class="home-document-section">{{ record.section }}</span>
+              </span>
+            </a>
+            <button type="button" :aria-label="`取消收藏 ${record.title}`" title="取消收藏" class="home-bookmark-remove" @click="removeBookmark(record.url)">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18" /></svg>
+            </button>
+          </div>
+        </section>
+      </div>
+    </section>
+
+    <div class="home-reading-grid home-discovery-grid">
       <section class="home-reading-panel" aria-labelledby="featured-title">
         <div class="home-reading-heading"><UiIcon name="book" /><h2 id="featured-title">精选文档</h2><span>推荐阅读</span></div>
         <a v-for="(doc, index) in homepage.featured" :key="doc.url" :href="withBase(doc.url)" class="home-document-link">
@@ -88,6 +181,16 @@ const entries = [
         <p v-if="!homepage.recent.length" class="home-document-empty">暂无可用的文档更新记录。</p>
       </section>
     </div>
+
+    <section class="home-toolbox" aria-labelledby="home-toolbox-title">
+      <span class="home-toolbox-icon"><UiIcon name="tools" :size="26" /></span>
+      <div class="home-toolbox-copy">
+        <h2 id="home-toolbox-title">开发者工具箱</h2>
+        <p>JSON 格式化、时间戳转换、颜色转换等常用工具，直接在浏览器使用。</p>
+      </div>
+      <a class="home-section-more" :href="withBase('/developer-tools/')">打开工具箱 <UiIcon name="arrow" :size="16" /></a>
+    </section>
+
     <section class="home-about" aria-labelledby="home-about-title">
       <h2 id="home-about-title">让经验成为下一次的起点。</h2>
       <div>
@@ -101,3 +204,270 @@ const entries = [
     </section>
   </div>
 </template>
+
+<style scoped>
+.home-section-more {
+  display: inline-flex;
+  min-height: 36px;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 5px;
+  color: var(--vp-c-brand-1);
+  font-size: 13px;
+  font-weight: 550;
+  line-height: 1.5;
+  text-decoration: none;
+  white-space: nowrap;
+}
+
+.home-section-more:hover {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.home-section-more:focus-visible,
+.home-topic-link:focus-visible,
+.home-bookmark-remove:focus-visible {
+  outline: 2px solid var(--vp-c-brand-1);
+  outline-offset: 2px;
+  border-radius: 5px;
+}
+
+.home-card-meta strong {
+  color: var(--vp-c-text-1);
+  font-size: 17px;
+  font-weight: 650;
+}
+
+.home-topic-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-top: 16px;
+}
+
+.home-topic-label {
+  margin-right: 4px;
+  color: var(--vp-c-text-2);
+  font-size: 13px;
+  font-weight: 550;
+}
+
+.home-topic-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 36px;
+  padding: 6px 12px;
+  border: 1px solid var(--ms-border);
+  border-radius: var(--ms-radius-md, 10px);
+  background: var(--ms-surface);
+  color: var(--vp-c-text-1);
+  font-size: 13px;
+  transition: color 180ms ease, border-color 180ms ease;
+}
+
+.home-topic-link svg {
+  color: var(--vp-c-brand-1);
+  flex: none;
+}
+
+.home-topic-link:hover {
+  border-color: var(--vp-c-brand-1);
+  color: var(--vp-c-brand-1);
+}
+
+.home-personal {
+  margin-top: 44px;
+}
+
+.home-overview .home-personal-grid {
+  margin-top: 0;
+}
+
+.personal-heading {
+  flex-wrap: wrap;
+}
+
+.personal-heading h3 {
+  flex: 1;
+  min-width: 0;
+  font-size: 17px;
+  font-weight: 650;
+}
+
+.home-personal-empty {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  min-height: 165px;
+  padding: 12px 8px;
+  gap: 6px;
+  text-align: center;
+}
+
+.home-personal-empty-icon,
+.home-toolbox-icon {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  border-radius: var(--ms-radius-md, 10px);
+  background: var(--vp-c-brand-soft);
+  color: var(--vp-c-brand-1);
+}
+
+.home-personal-empty p {
+  margin-top: 4px;
+  color: var(--vp-c-text-1);
+  font-size: 14px;
+  font-weight: 550;
+}
+
+.home-personal-empty > span:not(.home-personal-empty-icon) {
+  color: var(--vp-c-text-2);
+  font-size: 13px;
+  line-height: 1.6;
+}
+
+.home-progress-row {
+  display: flex;
+  align-items: center;
+  min-width: 0;
+  gap: 8px;
+  margin-top: 3px;
+}
+
+.home-progress-row progress {
+  flex: 1;
+  width: 100%;
+  min-width: 0;
+  height: 5px;
+  border: 0;
+  border-radius: 6px;
+  appearance: none;
+  accent-color: var(--vp-c-brand-1);
+  background-color: var(--ms-surface-muted);
+}
+
+.home-progress-row progress::-webkit-progress-bar {
+  background: var(--ms-surface-muted);
+  border-radius: 6px;
+}
+
+.home-progress-row progress::-webkit-progress-value {
+  border-radius: 6px;
+  background: var(--vp-c-brand-1);
+}
+
+.home-progress-row progress::-moz-progress-bar {
+  border-radius: 6px;
+  background: var(--vp-c-brand-1);
+}
+
+.home-progress-number {
+  font-size: 12px;
+  font-weight: 550;
+  font-variant-numeric: tabular-nums;
+  color: var(--vp-c-text-2);
+}
+
+.home-personal-grid .home-document-link {
+  min-width: 0;
+  flex-wrap: nowrap;
+}
+
+.home-bookmark-item {
+  display: flex;
+  min-width: 0;
+  align-items: center;
+  gap: 4px;
+  border-top: 1px solid var(--ms-border);
+}
+
+.home-bookmark-item .home-document-link {
+  flex: 1;
+  border-top: 0;
+  min-width: 0;
+}
+
+.home-bookmark-remove {
+  flex: none;
+  display: inline-grid;
+  place-items: center;
+  padding: 8px;
+  width: 36px;
+  height: 36px;
+  border-radius: 8px;
+  color: var(--vp-c-text-2);
+  cursor: pointer;
+}
+
+.home-bookmark-remove:hover {
+  background: var(--vp-c-brand-soft);
+  color: var(--vp-c-brand-1);
+}
+
+.home-toolbox {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 16px;
+  margin-top: 24px;
+  padding: 20px;
+  border: 1px solid var(--ms-border);
+  border-radius: var(--ms-radius, 12px);
+  background: var(--ms-surface);
+}
+
+.home-toolbox-copy {
+  flex: 1;
+  min-width: 0;
+}
+
+.home-toolbox h2 {
+  font-size: 17px;
+  font-weight: 650;
+  line-height: 1.5;
+}
+
+.home-toolbox p {
+  margin-top: 6px;
+  color: var(--vp-c-text-2);
+  font-size: 13px;
+  line-height: 1.6;
+}
+
+@media (max-width: 639px) {
+  .home-personal {
+    margin-top: 32px;
+  }
+
+  .home-personal-hint {
+    flex-basis: 100%;
+  }
+
+  .home-topic-link,
+  .home-section-more,
+  .home-bookmark-remove {
+    min-height: 44px;
+  }
+
+  .home-bookmark-remove {
+    width: 44px;
+  }
+
+  .home-toolbox > .home-section-more {
+    flex-basis: 100%;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .home-topic-link {
+    transition: none;
+  }
+}
+</style>

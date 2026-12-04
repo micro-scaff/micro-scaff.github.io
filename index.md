@@ -5,17 +5,17 @@ markdownStyles: false
 hero:
   name: "Micro Scaff"
   text: "工程知识与项目实践"
-  tagline: "把日常开发中的工具、经验与思考，沉淀为持续生长的工程知识库。"
+  tagline: "记录技术、沉淀经验、持续学习。"
   image:
-    src: /logo.png
+    src: /micro-scaff-mark.svg
     alt: Micro Scaff
   actions:
     - theme: brand
-      text: 探索工具集
-      link: /micro-tools/components.html
+      text: 浏览全部文档
+      link: /document-center/
     - theme: alt
-      text: 阅读学习笔记
-      link: /learn/Composition%20API.html
+      text: 开发者工具箱
+      link: /developer-tools/
 ---
 
 <script setup>

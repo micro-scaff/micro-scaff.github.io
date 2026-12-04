@@ -75,6 +75,12 @@ fs.copyFileSync(
   path.join(projectRoot, "index.md"),
   path.join(projectRoot, "src/index.md")
 );
+// 站点独立功能页同样从仓库内的持久源码复制，不写入 packages。
+for (const page of ["document-center", "developer-tools"]) {
+  const output = path.join(projectRoot, "src", page);
+  fs.mkdirSync(output, { recursive: true });
+  fs.copyFileSync(path.join(projectRoot, "pages", page, "index.md"), path.join(output, "index.md"));
+}
 
 // assets 全部作为静态附件发布（包含 .agents 等隐藏子目录）。
 // 与 src 保留同一相对结构，预览、下载和媒体播放共用稳定 URL。

@@ -1,13 +1,4 @@
-:root {
-  --ms-shadow-soft: 0 8px 28px rgb(15 23 42 / 5%);
-  --ms-reading-leading: 1.9;
-}
-
-.dark {
-  --ms-shadow-soft: 0 8px 28px rgb(0 0 0 / 15%);
-}
-
-/* Home and article pages share the same quiet blue accents. */
+/* Home and article pages share the same quiet indigo accents. */
 .VPHome .VPHero {
   position: relative;
   isolation: isolate;
@@ -18,11 +9,11 @@
   inset: 0;
   z-index: -1;
   background:
-    radial-gradient(ellipse at 85% 25%, var(--vp-c-brand-soft), transparent 55%),
+    radial-gradient(ellipse at 82% 25%, var(--vp-c-brand-soft), transparent 58%),
     linear-gradient(var(--ms-border) 1px, transparent 1px),
     linear-gradient(90deg, var(--ms-border) 1px, transparent 1px);
   background-size: auto, 48px 48px, 48px 48px;
-  mask-image: linear-gradient(#0003, transparent 95%);
+  mask-image: linear-gradient(#0002, transparent 95%);
   pointer-events: none;
   content: "";
 }
@@ -31,8 +22,8 @@
   display: inline-flex;
   align-items: center;
   gap: 8px;
-  margin-bottom: 20px;
-  padding: 6px 12px;
+  margin-bottom: 12px;
+  padding: 5px 10px;
   border: 1px solid var(--ms-border);
   border-radius: 24px;
   background: var(--ms-surface);
@@ -52,12 +43,8 @@
   box-shadow: var(--ms-shadow-soft);
 }
 
-.VPHome .home-map-card:nth-child(-n + 2) {
-  background: linear-gradient(140deg, var(--ms-surface-muted), var(--ms-surface));
-}
-
 .VPHome .home-card-meta {
-  padding-top: 16px;
+  padding-top: 12px;
   border-top: 1px solid var(--ms-border);
 }
 
@@ -71,7 +58,7 @@
 }
 
 .Layout .VPDoc .vp-doc h1 {
-  margin-bottom: 28px;
+  margin-bottom: 24px;
   font-size: clamp(28px, 2.4vw, 36px);
   font-weight: 700;
   letter-spacing: -0.035em;
@@ -80,9 +67,9 @@
 }
 
 .Layout .VPDoc .vp-doc h2 {
-  margin-top: 44px;
+  margin-top: 40px;
   border-top-color: var(--ms-border);
-  padding-top: 28px;
+  padding-top: 24px;
   font-size: 24px;
   line-height: 1.5;
 }
@@ -109,14 +96,14 @@
 .Layout .VPDoc .vp-doc blockquote {
   padding: 14px 20px;
   border-left: 3px solid var(--vp-c-brand-1);
-  border-radius: 0 10px 10px 0;
+  border-radius: 0 var(--ms-radius-md) var(--ms-radius-md) 0;
   background: var(--ms-surface-muted);
 }
 
 .Layout .VPDoc .vp-doc .custom-block {
   margin: 24px 0;
   border: 1px solid var(--ms-border);
-  border-radius: 12px;
+  border-radius: var(--ms-radius-md);
   padding: 18px 20px;
 }
 
@@ -127,7 +114,7 @@
 
 .Layout .VPDoc .vp-doc div[class*="language-"] {
   border: 1px solid var(--ms-border);
-  border-radius: 12px;
+  border-radius: var(--ms-radius-md);
 }
 
 .Layout .VPDoc .vp-doc div[class*="language-"] pre {
@@ -136,7 +123,7 @@
 }
 
 .Layout .VPDoc .vp-doc :not(pre) > code {
-  border-radius: 5px;
+  border-radius: var(--ms-radius-sm);
   padding: 3px 6px;
   font-size: 0.875em;
 }
@@ -165,10 +152,10 @@
 
 .Layout .VPDocFooter .pager-link {
   border-color: var(--ms-border);
-  border-radius: 12px;
+  border-radius: var(--ms-radius-md);
   padding: 18px 20px;
   background: var(--ms-surface-muted);
-  transition: border-color 180ms ease, background-color 180ms ease;
+  transition: border-color var(--ms-motion-fast) ease, background-color var(--ms-motion-fast) ease;
 }
 
 .Layout .VPDocFooter .pager-link .title {
@@ -239,12 +226,6 @@
 }
 
 /* Shared typography and control sizes for discovery and reading surfaces. */
-:root {
-  --ms-font-caption: 0.8125rem;
-  --ms-control-height: 40px;
-  --ms-icon-size: 20px;
-}
-
 .home-category-marker {
   display: inline-flex;
   align-items: center;
@@ -281,13 +262,13 @@
 .home-reading-grid {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 20px;
-  margin-top: 40px;
+  gap: 16px;
+  margin-top: 32px;
 }
 
 .home-reading-panel {
   min-width: 0;
-  padding: 24px;
+  padding: 20px;
   border: 1px solid var(--ms-border);
   border-radius: var(--ms-radius);
   background: var(--ms-surface);
@@ -322,10 +303,10 @@
   align-items: center;
   gap: 12px;
   min-width: 0;
-  min-height: 76px;
-  padding: 14px 8px;
+  min-height: 64px;
+  padding: 12px 8px;
   border-top: 1px solid var(--ms-border);
-  border-radius: 6px;
+  border-radius: var(--ms-radius-sm);
 }
 
 .home-document-link > svg,
@@ -389,12 +370,37 @@
   .Layout .VPNavBarSearchButton {
     min-height: var(--ms-control-height);
     border: 1px solid var(--ms-border);
-    border-radius: 10px;
+    border-radius: var(--ms-radius-md);
     background: var(--ms-surface-muted);
+    padding-inline: 10px;
+    transition: border-color var(--ms-motion-fast) ease, background-color var(--ms-motion-fast) ease;
   }
 
   .Layout .VPNavBarSearchButton .text {
     font-size: var(--ms-font-caption);
+  }
+
+  .Layout .VPNavBarSearchButton .keys {
+    margin-left: auto;
+    background: var(--ms-surface);
+  }
+
+  .Layout .VPNavBarSearchButton:hover {
+    border-color: var(--vp-c-brand-1);
+    color: var(--vp-c-brand-1);
+    background: var(--vp-c-brand-soft);
+  }
+}
+
+@media (768px <= width < 1280px) {
+  .Layout .VPNavBarSearchButton .keys {
+    display: none;
+  }
+}
+
+@media (min-width: 1440px) {
+  .Layout .VPNavBarSearchButton {
+    min-width: 188px;
   }
 }
 
@@ -429,6 +435,40 @@
 }
 
 .VPDoc .vp-doc mark.search-result-match {
+  border-radius: 2px;
   background-color: var(--vp-local-search-highlight-bg, #fff0a6);
   color: var(--vp-local-search-highlight-text, #312600);
+}
+
+
+/* Quiet article surfaces offer stronger hierarchy without adding decorative UI. */
+.Layout .VPDoc .vp-doc .custom-block.tip {
+  border-left: 3px solid var(--vp-c-brand-1);
+}
+
+.Layout .VPDoc .vp-doc .custom-block.warning {
+  border-left: 3px solid var(--vp-c-warning-1);
+}
+
+.Layout .VPDoc .vp-doc .custom-block.danger {
+  border-left: 3px solid var(--vp-c-danger-1);
+}
+
+.Layout .VPDoc .vp-doc .custom-block.info {
+  border-left: 3px solid var(--vp-c-text-2);
+}
+
+.Layout .VPDoc .vp-doc div[class*="language-"] :is(button.copy, button) {
+  border-radius: var(--ms-radius-sm);
+}
+
+.Layout .VPDoc .vp-doc div[class*="language-"] button:focus-visible {
+  outline: 2px solid var(--vp-c-brand-1);
+  outline-offset: 2px;
+}
+
+@media (max-width: 639px) {
+  .home-reading-panel {
+    padding: 16px;
+  }
 }

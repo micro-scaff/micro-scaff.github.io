@@ -1,0 +1,54 @@
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { test } from 'node:test';
+import { estimateReadingMinutes, registerDocument, writeDocumentCatalog } from '../utils/document-catalog.js';
+import { normalizeDocumentUrl } from '../../.vitepress/document-paths.ts';
+
+test('阅读时长按中英文正文估计，排除 frontmatter、代码围栏和隐藏内容', () => {
+  const prose = '文'.repeat(351) + '\n' + 'word '.repeat(220);
+  assert.equal(estimateReadingMinutes(prose), 3);
+  const ignored = 'word '.repeat(1000);
+  assert.equal(estimateReadingMinutes(`---\r\ntitle: ${ignored}\r\n---\r\n${prose}\n\`\`\`javascript\n${ignored}\n\`\`\`\n> ~~~\n> ${ignored}\n> ~~~\n<!-- ${ignored} -->\n<pre>${ignored}</pre>`), 3);
+  assert.equal(estimateReadingMinutes(''), 1);
+  assert.equal(estimateReadingMinutes('~~~js\n' + ignored), 1);
+});
+
+test('文档 URL 比较支持编码、站点 base、html/md、目录 index 和查询定位参数', () => {
+  const expected = '/learn/Vue%203';
+  for (const value of ['/learn/Vue 3', '/learn/Vue%203.html?resume=1#setup', '/learn/Vue 3.md', 'https://micro-scaff.github.io/learn/Vue%203.html']) {
+    assert.equal(normalizeDocumentUrl(value), expected);
+  }
+  assert.equal(normalizeDocumentUrl('/docs/learn/Vue%203.html', '/docs/'), expected);
+  assert.equal(normalizeDocumentUrl('/projects/flow-talk/index.md'), '/projects/flow-talk');
+  assert.equal(normalizeDocumentUrl('/projects/flow-talk/'), '/projects/flow-talk');
+  assert.equal(normalizeDocumentUrl('/learn/myindex.html'), '/learn/myindex');
+  assert.equal(normalizeDocumentUrl('/learn/函数(一).html'), '/learn/%E5%87%BD%E6%95%B0%28%E4%B8%80%29');
+});
+
+test('文档目录只关联站内真实文档，并保留预计阅读时间', () => {
+  const fixture = fs.mkdtempSync(path.join(os.tmpdir(), 'micro-scaff-catalog-'));
+  try {
+    const files = [
+      ['learn/start.md', '# 介绍\n[正文](./topic.md#part)\n[项目](../projects/demo/)\n[外部](https://example.com/learn/topic.md)\n[附件](./file.txt)\n[当前](#section)\n![图片](./ignored.md)\n```\n[示例代码](./ignored.md)\n```'],
+      ['learn/topic.md', '# Topic'],
+      ['learn/ignored.md', '# Ignored'],
+      ['projects/demo/index.md', '# Demo']
+    ];
+    for (const [filename, content] of files) {
+      const target = path.join(fixture, 'src', filename);
+      fs.mkdirSync(path.dirname(target), { recursive: true });
+      fs.writeFileSync(target, content);
+      registerDocument(target, target);
+    }
+    writeDocumentCatalog(fixture);
+    const catalog = JSON.parse(fs.readFileSync(path.join(fixture, '.vitepress/generated/documents.json'), 'utf8'));
+    const start = catalog.documents.find(doc => doc.relative === 'learn/start.md');
+    assert.deepEqual(start.relatedUrls, ['/learn/topic.html', '/projects/demo/']);
+    assert.equal(start.readingMinutes, 1);
+    assert.ok(catalog.documents.every(doc => Number.isInteger(doc.readingMinutes) && doc.readingMinutes > 0));
+  } finally {
+    fs.rmSync(fixture, { recursive: true, force: true });
+  }
+});

@@ -3,39 +3,49 @@
   --vp-sidebar-bg-color: var(--ms-surface-muted);
   --vp-nav-bg-color: var(--ms-surface);
   --vp-nav-divider-color: var(--ms-border);
-  --ms-nav-hover: color-mix(in srgb, var(--vp-c-brand-1) 5%, var(--ms-surface));
+  --vp-nav-home-bg-color: var(--ms-surface);
+  --ms-nav-hover: var(--vp-c-brand-soft);
 }
 
 .Layout .VPNavBarTitle .title {
-  gap: 2px;
+  gap: 4px;
   font-weight: 700;
   letter-spacing: -0.025em;
 }
 
 .Layout .VPNavBarTitle .logo {
-  width: 28px;
-  height: 28px;
-  border-radius: 7px;
+  width: 30px;
+  height: 30px;
+  border-radius: var(--ms-radius-sm);
 }
 
+/* Pill navigation leaves the native responsive overflow engine in charge of menu placement. */
 .Layout .VPNavBarMenuLink,
 .Layout .VPNavBarMenuGroup > .button {
   position: relative;
-  transition: color 180ms ease, background-color 180ms ease;
+  transition: color var(--ms-motion-fast) ease, background-color var(--ms-motion-fast) ease;
 }
 
-.Layout .VPNavBarMenuLink::after,
-.Layout .VPNavBarMenuGroup > .button::after {
-  position: absolute;
-  right: 12px;
-  bottom: 0;
-  left: 12px;
-  height: 3px;
-  border-radius: 3px 3px 0 0;
-  background: var(--vp-c-brand-1);
-  opacity: 0;
-  content: "";
-  transition: opacity 180ms ease;
+@media (min-width: 768px) {
+  .Layout .VPNavBarMenu .list {
+    align-items: center;
+  }
+
+  .Layout .VPNavBarSearch {
+    padding-inline-start: 12px;
+  }
+
+  .Layout .VPNavBarMenuLink,
+  .Layout .VPNavBarMenuGroup > .button {
+    min-height: 38px;
+    height: 38px;
+    padding-inline: 9px;
+    border-radius: var(--ms-radius-md);
+  }
+
+  .Layout .VPNavBarMenuGroup > .button .text {
+    line-height: 38px;
+  }
 }
 
 .Layout .VPNavBarMenuLink.active,
@@ -44,21 +54,22 @@
   color: var(--vp-c-brand-1);
 }
 
-.Layout .VPNavBarMenuLink.active::after,
-.Layout .VPNavBarMenuGroup.active > .button::after {
-  opacity: 1;
+.Layout .VPNavBarMenuLink.active span,
+.Layout .VPNavBarMenuGroup.active > .button .text {
+  color: var(--vp-c-brand-1);
+  font-weight: 600;
 }
 
 .Layout .VPNavBar .VPMenu {
   border: 1px solid var(--ms-border);
-  border-radius: 14px;
+  border-radius: var(--ms-radius-lg);
   background: var(--ms-surface);
-  box-shadow: 0 12px 40px rgb(15 23 42 / 12%);
+  box-shadow: var(--ms-shadow-popover);
 }
 
 .Layout .VPNavBar .VPMenuLink .link {
   min-height: 36px;
-  border-radius: 7px;
+  border-radius: var(--ms-radius-sm);
 }
 
 .Layout .VPSidebar,
@@ -78,8 +89,8 @@
   justify-content: space-between;
   align-items: center;
   gap: 12px;
-  margin: 24px 0 16px;
-  padding: 0 10px 14px;
+  margin: 16px 0 12px;
+  padding: 0 10px 12px;
   border-bottom: 1px solid var(--ms-border);
   color: var(--vp-c-text-2);
   font-size: 12px;
@@ -90,7 +101,7 @@
 .sidebar-heading-label {
   padding: 2px 6px;
   border: 1px solid var(--ms-border);
-  border-radius: 5px;
+  border-radius: var(--ms-radius-sm);
   color: var(--vp-c-text-2);
   font-size: 10px;
   letter-spacing: 0.1em;
@@ -99,14 +110,14 @@
 .Layout .VPSidebar .group + .group {
   margin-top: 8px;
   border-top-color: var(--ms-border);
-  padding-top: 16px;
+  padding-top: 12px;
 }
 
 .Layout .VPSidebarItem > .item {
   align-items: center;
   min-width: 0;
   margin: 2px 0;
-  border-radius: 8px;
+  border-radius: var(--ms-radius-sm);
   transition: background-color 160ms ease;
 }
 
@@ -114,13 +125,13 @@
   min-width: 0;
   min-height: 36px;
   padding: 6px 10px;
-  border-radius: 8px;
+  border-radius: var(--ms-radius-sm);
 }
 
 .Layout .VPSidebarItem > .item .text {
   min-width: 0;
   padding: 0;
-  font-size: 13px;
+  font-size: 14px;
   font-weight: 450;
   line-height: 1.7;
   overflow: visible;
@@ -169,14 +180,14 @@
   width: 32px;
   height: 36px;
   margin-right: 0;
-  border-radius: 6px;
+  border-radius: var(--ms-radius-sm);
   color: var(--vp-c-text-2);
 }
 
 /* Keep the marker's coordinate system intact for active-anchor tracking. */
 .Layout .VPDocAsideOutline {
   border: 1px solid var(--ms-border);
-  border-radius: 12px;
+  border-radius: var(--ms-radius-md);
   padding: 16px 12px;
   background: var(--ms-surface-muted);
 }
@@ -196,7 +207,7 @@
 .Layout .VPDocAsideOutline .outline-link {
   margin: 2px 0;
   padding: 6px 8px;
-  border-radius: 6px;
+  border-radius: var(--ms-radius-sm);
   font-size: 13px;
   line-height: 1.65;
   /* Retain ellipsis and the existing keyboard-accessible full-title tooltip. */
@@ -220,15 +231,15 @@
 
 .Layout .VPLocalNavOutlineDropdown .items {
   border: 1px solid var(--ms-border);
-  border-radius: 12px;
+  border-radius: var(--ms-radius-md);
   background: var(--ms-surface);
-  box-shadow: 0 12px 32px rgb(15 23 42 / 10%);
+  box-shadow: var(--ms-shadow-popover);
 }
 
 .Layout :is(.VPNav, .VPSidebar, .VPDocAsideOutline, .VPLocalNav) :is(a, button):focus-visible {
   outline: 2px solid var(--vp-c-brand-1);
   outline-offset: -2px;
-  border-radius: 6px;
+  border-radius: var(--ms-radius-sm);
 }
 
 @media (hover: hover) {
@@ -246,15 +257,13 @@
     min-height: 44px;
   }
 
-  .Layout .VPSidebarItem > .item .text {
-    font-size: 14px;
+  .Layout .VPSidebarItem .caret {
+    width: 44px;
   }
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .Layout :is(.VPNav, .VPSidebar, .VPDocAsideOutline, .VPLocalNav) *,
-  .Layout .VPNavBarMenuLink::after,
-  .Layout .VPNavBarMenuGroup > .button::after {
+  .Layout :is(.VPNav, .VPSidebar, .VPDocAsideOutline, .VPLocalNav) * {
     transition: none;
   }
 }
@@ -266,12 +275,12 @@
     max-width: min(360px, calc(100vw - 48px));
     max-height: calc(100dvh - var(--vp-nav-height) - 24px);
     padding: 10px;
-    box-shadow: 0 6px 16px rgb(0 0 0 / 5%), 0 20px 48px rgb(0 0 0 / 12%);
+    box-shadow: var(--ms-shadow-popover);
     scrollbar-width: thin;
   }
 
   .Layout .VPNavBar .VPMenuLink .link {
-    padding: 9px 12px;
+    padding: 8px 10px;
     line-height: 1.7;
     white-space: normal;
     overflow-wrap: anywhere;
@@ -290,8 +299,8 @@
 
   .Layout .VPLocalNavOutlineDropdown .items {
     width: min(380px, calc(100vw - var(--vp-sidebar-width) - 64px));
-    border-radius: 14px;
-    box-shadow: 0 6px 16px rgb(0 0 0 / 5%), 0 20px 48px rgb(0 0 0 / 12%);
+    border-radius: var(--ms-radius-lg);
+    box-shadow: var(--ms-shadow-popover);
   }
 
   .Layout .VPLocalNavOutlineDropdown .header {
@@ -306,8 +315,171 @@
   }
 
   .Layout .VPLocalNavOutlineDropdown .outline-link:hover {
-    border-radius: 6px;
+    border-radius: var(--ms-radius-sm);
     background: var(--vp-c-brand-soft);
     color: var(--vp-c-brand-1);
+  }
+}
+
+
+/* VitePress local search is teleported to body (not inside Layout). Keep its
+   native result/link classes and event handlers for search highlight and routing. */
+:root {
+  --vp-local-search-bg: var(--ms-surface);
+  --vp-local-search-result-bg: var(--ms-surface);
+  --vp-local-search-result-selected-bg: var(--ms-surface-subtle);
+  --vp-local-search-result-selected-border: var(--vp-c-brand-1);
+  --vp-local-search-result-border: var(--ms-border);
+  --vp-local-search-highlight-bg: #fff0b3;
+  --vp-local-search-highlight-text: #473200;
+}
+
+.VPLocalSearchBox .backdrop {
+  background: var(--ms-backdrop);
+}
+
+.VPLocalSearchBox .shell {
+  padding: 16px;
+  gap: 12px;
+  background: var(--ms-surface);
+}
+
+.VPLocalSearchBox .search-bar {
+  min-height: 52px;
+  border-color: var(--ms-border-strong);
+  border-radius: var(--ms-radius-md);
+  background: var(--ms-surface-muted);
+}
+
+.VPLocalSearchBox .search-bar:focus-within {
+  border-color: var(--vp-c-brand-1);
+  box-shadow: 0 0 0 3px var(--ms-brand-outline);
+}
+
+.VPLocalSearchBox .search-input {
+  min-width: 0;
+  font-size: 16px;
+  color: var(--vp-c-text-1);
+}
+
+.VPLocalSearchBox .search-input::placeholder {
+  color: var(--vp-c-text-3);
+}
+
+.VPLocalSearchBox .search-actions button {
+  display: grid;
+  place-items: center;
+  min-width: 36px;
+  min-height: 36px;
+  border-radius: var(--ms-radius-sm);
+}
+
+.VPLocalSearchBox .search-actions button:not(:disabled):hover {
+  background: var(--vp-c-brand-soft);
+}
+
+.VPLocalSearchBox .search-actions button:focus-visible,
+.VPLocalSearchBox .result:focus-visible {
+  outline: 2px solid var(--vp-c-brand-1);
+  outline-offset: -2px;
+}
+
+.VPLocalSearchBox .results {
+  gap: 8px;
+  scrollbar-width: thin;
+  scrollbar-color: var(--ms-border-strong) transparent;
+}
+
+.VPLocalSearchBox .result {
+  border-width: 1px;
+  border-radius: var(--ms-radius-md);
+  background: var(--ms-surface);
+  line-height: 1.55;
+}
+
+.VPLocalSearchBox .result.selected {
+  background: var(--ms-surface-subtle);
+  border-color: var(--vp-c-brand-1);
+}
+
+.VPLocalSearchBox .result > div {
+  margin: 12px;
+}
+
+.VPLocalSearchBox .titles {
+  gap: 5px;
+  color: var(--vp-c-text-2);
+  font-size: var(--ms-font-caption);
+}
+
+.VPLocalSearchBox .title.main {
+  color: var(--vp-c-text-1);
+  font-size: 14px;
+  font-weight: 650;
+}
+
+.VPLocalSearchBox .title .text {
+  overflow-wrap: anywhere;
+}
+
+.VPLocalSearchBox .excerpt {
+  opacity: 1;
+  color: var(--vp-c-text-2);
+  margin-top: 8px;
+}
+
+.VPLocalSearchBox .excerpt :is(p, li) {
+  line-height: 1.65 !important;
+}
+
+.VPLocalSearchBox .search-keyboard-shortcuts {
+  padding-top: 12px;
+  border-top: 1px solid var(--ms-border);
+  opacity: 1;
+  color: var(--vp-c-text-2);
+}
+
+.VPLocalSearchBox .search-keyboard-shortcuts kbd {
+  padding: 4px 6px;
+  border: 1px solid var(--ms-border);
+  border-radius: var(--ms-radius-sm);
+  background: var(--ms-surface-muted);
+  box-shadow: none;
+}
+
+.VPLocalSearchBox .no-results {
+  padding: 32px 16px;
+  border: 1px dashed var(--ms-border-strong);
+  border-radius: var(--ms-radius-md);
+  color: var(--vp-c-text-2);
+  line-height: 1.7;
+}
+
+@media (min-width: 768px) {
+  .VPLocalSearchBox .shell {
+    width: min(740px, calc(100vw - 64px));
+    max-height: min(calc(100dvh - 128px), 780px);
+    border: 1px solid var(--ms-border);
+    border-radius: var(--ms-radius-lg);
+    box-shadow: var(--ms-shadow-dialog);
+  }
+}
+
+@media (max-width: 767px) {
+  .VPLocalSearchBox .shell {
+    height: 100vh;
+    height: 100dvh;
+    padding: max(12px, env(safe-area-inset-top)) 12px max(12px, env(safe-area-inset-bottom));
+  }
+
+  .VPLocalSearchBox .search-actions button {
+    min-width: 44px;
+    min-height: 44px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .VPLocalSearchBox .backdrop {
+    transition: none;
   }
 }

@@ -35,12 +35,15 @@ const filename = (path: string) => path.split("/").pop();
   margin: 0;
 }
 .attachment-tree .attachment-tree {
-  padding-left: 16px;
+  padding-left: 12px;
+  margin-left: 4px;
+  border-left: 1px solid var(--ms-border);
 }
 .attachment-tree summary, .attachment-tree button {
   width: 100%;
-  padding: 7px 8px;
-  border-radius: 4px;
+  min-height: 36px;
+  padding: 7px 10px;
+  border-radius: var(--ms-radius-sm);
   text-align: left;
   font-size: 13px;
   line-height: 1.5;
@@ -48,11 +51,12 @@ const filename = (path: string) => path.split("/").pop();
   overflow-wrap: anywhere;
 }
 .attachment-tree summary:hover, .attachment-tree button:hover {
-  background: var(--vp-c-default-soft);
+  background: var(--vp-c-brand-soft);
 }
 .attachment-tree button.is-selected {
   background: var(--vp-c-brand-soft);
   color: var(--vp-c-brand-1);
+  font-weight: 600;
 }
 .attachment-tree button:focus-visible, .attachment-tree summary:focus-visible {
   outline: 2px solid var(--vp-c-brand-1);

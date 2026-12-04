@@ -1,0 +1,302 @@
+/* Shared reading controls; all colors follow the site's existing theme tokens. */
+.ms-reading-tools {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 24px;
+  padding: 0 0 16px;
+  border-bottom: 1px solid var(--ms-border, var(--vp-c-divider));
+  font-size: 13px;
+  line-height: 1.6;
+}
+
+.ms-reading-meta,
+.ms-reading-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
+.ms-reading-meta {
+  gap: 8px 12px;
+  color: var(--vp-c-text-2);
+}
+
+.ms-reading-category {
+  border-radius: 6px;
+  padding: 3px 8px;
+  background: var(--vp-c-brand-soft);
+  color: var(--vp-c-brand-1);
+  font-weight: 600;
+}
+
+.ms-reading-detail {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-variant-numeric: tabular-nums;
+}
+
+.ms-reading-detail svg,
+.ms-reading-button svg {
+  flex-shrink: 0;
+}
+
+.ms-reading-button,
+.ms-reading-choices button,
+.ms-reading-floating-exit {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: 36px;
+  padding: 6px 10px;
+  border: 1px solid var(--ms-border, var(--vp-c-divider));
+  border-radius: 8px;
+  color: var(--vp-c-text-1);
+  background: var(--ms-surface, var(--vp-c-bg));
+  font-size: 13px;
+  font-weight: 500;
+  line-height: 1.5;
+  cursor: pointer;
+  transition: background-color 160ms ease, color 160ms ease, border-color 160ms ease;
+}
+
+.ms-reading-button[aria-pressed="true"],
+.ms-reading-button[aria-expanded="true"],
+.ms-reading-choices button[aria-pressed="true"] {
+  border-color: var(--vp-c-brand-1);
+  color: var(--vp-c-brand-1);
+  background: var(--vp-c-brand-soft);
+}
+
+.ms-reading-button:disabled {
+  cursor: not-allowed;
+  opacity: 0.6;
+}
+
+@media (hover: hover) {
+  .ms-reading-button:not(:disabled):hover,
+  .ms-reading-choices button:hover,
+  .ms-reading-floating-exit:hover {
+    border-color: var(--vp-c-brand-1);
+    color: var(--vp-c-brand-1);
+    background: var(--vp-c-brand-soft);
+  }
+}
+
+.ms-reading-tools :is(button, select):focus-visible {
+  outline: 2px solid var(--vp-c-brand-1);
+  outline-offset: 2px;
+}
+
+.ms-reading-panel {
+  display: flex;
+  flex: 1 0 100%;
+  flex-wrap: wrap;
+  align-items: end;
+  gap: 8px;
+  min-width: 0;
+  padding: 12px;
+  border: 1px solid var(--ms-border, var(--vp-c-divider));
+  border-radius: 12px;
+  background: var(--ms-surface-muted, var(--vp-c-bg-soft));
+}
+
+.ms-reading-select-label {
+  display: flex;
+  flex: 1 1 180px;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+  color: var(--vp-c-text-2);
+}
+
+.ms-reading-select-label select {
+  display: block;
+  min-width: 0;
+  max-width: 100%;
+  width: 100%;
+  min-height: 36px;
+  padding: 6px 30px 6px 10px;
+  border: 1px solid var(--ms-border, var(--vp-c-divider));
+  border-radius: 8px;
+  background-color: var(--ms-surface, var(--vp-c-bg));
+  color: var(--vp-c-text-1);
+  font: inherit;
+  cursor: pointer;
+  appearance: auto;
+}
+
+.ms-reading-preferences {
+  align-items: center;
+  justify-content: space-between;
+}
+
+.ms-reading-setting {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  color: var(--vp-c-text-2);
+}
+
+.ms-reading-choices {
+  display: flex;
+  gap: 4px;
+}
+
+.ms-reading-choices button {
+  min-width: 36px;
+}
+
+.ms-reading-progress {
+  position: fixed;
+  z-index: calc(var(--vp-z-index-nav, 30) + 1);
+  inset: 0 0 auto;
+  height: 3px;
+  pointer-events: none;
+}
+
+.ms-reading-progress span {
+  display: block;
+  width: 100%;
+  height: 100%;
+  transform-origin: left;
+  background: var(--vp-c-brand-1);
+}
+
+.ms-reading-status {
+  position: fixed;
+  z-index: calc(var(--vp-z-index-nav, 30) + 2);
+  left: 50%;
+  bottom: calc(32px + env(safe-area-inset-bottom, 0px));
+  max-width: calc(100vw - 32px);
+  padding: 0;
+  transform: translateX(-50%);
+  pointer-events: none;
+  font-size: 14px;
+  color: var(--vp-c-text-1);
+}
+
+.ms-reading-status.has-feedback {
+  padding: 10px 16px;
+  border: 1px solid var(--ms-border, var(--vp-c-divider));
+  border-radius: 10px;
+  background: var(--ms-surface, var(--vp-c-bg));
+  box-shadow: 0 6px 20px rgb(15 23 42 / 12%);
+}
+
+.ms-reading-floating-exit {
+  position: fixed;
+  z-index: calc(var(--vp-z-index-nav, 30) - 1);
+  right: max(16px, env(safe-area-inset-right, 0px));
+  bottom: calc(16px + env(safe-area-inset-bottom, 0px));
+  min-height: 44px;
+  box-shadow: 0 6px 20px rgb(15 23 42 / 12%);
+}
+
+/* 阅读偏好只在注册文档上启用，离开该文档自动恢复。 */
+html[data-ms-reading-font="small"] .Layout .VPDoc .vp-doc {
+  font-size: 14px;
+}
+
+html[data-ms-reading-font="large"] .Layout .VPDoc .vp-doc {
+  font-size: 18px;
+}
+
+html[data-ms-reading-leading="compact"] .Layout .VPDoc .vp-doc {
+  --ms-reading-leading: 1.6;
+}
+
+html[data-ms-reading-leading="loose"] .Layout .VPDoc .vp-doc {
+  --ms-reading-leading: 2.1;
+}
+
+html[data-ms-reading-leading] .Layout .VPDoc .vp-doc :is(p, li) {
+  line-height: var(--ms-reading-leading, 1.9);
+}
+
+/* 专注只隐藏侧边栏，保留全局导航及搜索；不修改 VitePress 路由状态。 */
+html[data-ms-reading-focus] .Layout :is(.VPSidebar, .VPDoc .aside, .VPLocalNav, .backdrop) {
+  display: none;
+}
+
+html[data-ms-reading-focus] .Layout .VPContent.has-sidebar {
+  padding-inline: 0;
+  margin-inline: auto;
+}
+
+html[data-ms-reading-focus] .Layout .VPDoc .container {
+  display: block;
+  max-width: 70rem;
+}
+
+html[data-ms-reading-focus] .Layout .VPDoc .content {
+  order: unset;
+  min-width: 0;
+  max-width: none;
+  margin: 0 auto;
+}
+
+html[data-ms-reading-focus] .Layout .VPDoc .content-container {
+  max-width: 54rem;
+}
+
+@media (min-width: 60rem) {
+  html[data-ms-reading-focus] .Layout .VPNavBar.has-sidebar {
+    --vp-nav-col-offset: 0px;
+  }
+  html[data-ms-reading-focus] .Layout .VPNavBar.has-sidebar .title {
+    min-width: 0;
+    max-width: none;
+  }
+  html[data-ms-reading-focus] .Layout .VPNavBar.has-local-nav::before {
+    background-color: var(--vp-nav-bg-color);
+  }
+}
+
+@media (max-width: 767px), (pointer: coarse) {
+  .ms-reading-button,
+  .ms-reading-choices button,
+  .ms-reading-select-label select {
+    min-height: 44px;
+  }
+  .ms-reading-actions,
+  .ms-reading-choices {
+    gap: 8px;
+  }
+}
+
+@media (max-width: 639px) {
+  .ms-reading-tools {
+    align-items: flex-start;
+    margin-bottom: 20px;
+  }
+  .ms-reading-actions {
+    width: 100%;
+  }
+  .ms-reading-actions .ms-reading-button {
+    flex: 1 1 auto;
+  }
+  .ms-reading-panel {
+    align-items: stretch;
+  }
+  .ms-reading-select-label {
+    flex-basis: 100%;
+  }
+  .ms-reading-preferences {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ms-reading-tools :is(button, select) {
+    transition: none;
+  }
+}

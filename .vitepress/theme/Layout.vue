@@ -6,6 +6,10 @@ import { useData } from "vitepress";
 import ImageViewer from "./ImageViewer.vue";
 import HeroLogo from "./HeroLogo.vue";
 import OutlineTooltip from "./OutlineTooltip.vue";
+import HomeSearch from "./HomeSearch.vue";
+import SidebarTools from "./SidebarTools.vue";
+import ReadingTools from "./ReadingTools.vue";
+import RelatedDocuments from "./RelatedDocuments.vue";
 import { useSearchHighlight } from "./use-search-highlight";
 
 useSearchHighlight();
@@ -22,15 +26,24 @@ const { frontmatter, theme } = useData<DefaultThemeTypes.Config & { buildTime: s
     <template #home-hero-image>
       <HeroLogo />
     </template>
+    <template #home-hero-info-after>
+      <HomeSearch />
+    </template>
     <template #sidebar-nav-before>
       <div class="sidebar-heading">
         <span>文档导航</span>
-        <span class="sidebar-heading-label" aria-hidden="true">DOCS</span>
       </div>
+      <SidebarTools />
+    </template>
+    <template #doc-before>
+      <ReadingTools />
+    </template>
+    <template #doc-after>
+      <RelatedDocuments />
     </template>
     <template #layout-bottom>
       <p v-if="frontmatter.layout === 'home'" class="build-time">
-        更新时间：{{ theme.buildTime }}
+        站点构建时间：{{ theme.buildTime }}
       </p>
     </template>
   </Layout>

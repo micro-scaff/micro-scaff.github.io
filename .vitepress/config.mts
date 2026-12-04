@@ -31,6 +31,12 @@ function applyMenuRules(
   nav: DefaultTheme.NavItem[],
   sidebar: DefaultTheme.SidebarMulti
 ): void {
+  const labels: Record<string, string> = {
+    "/micro-tools/": "工具与组件",
+    "/learn/": "学习笔记",
+    "/interview-files/": "面试资料",
+    "/projects/": "项目实践"
+  };
   menuRules.forEach(item => {
     if (!item) {
       return;
@@ -38,7 +44,7 @@ function applyMenuRules(
 
     const activeMatch = item.nav.activeMatch;
 
-    nav.push(item.nav);
+    nav.push({ ...item.nav, text: labels[activeMatch || ""] || item.nav.text });
 
     if (activeMatch) {
       sidebar[activeMatch] = item.menu;
@@ -76,7 +82,11 @@ const config = async (): Promise<UserConfig<ThemeConfig>> => {
     project
   ], nav, sidebar);
 
-  nav.push(externalLink);
+  nav.push(
+    { text: "文档中心", link: "/document-center/", activeMatch: "/document-center/" },
+    { text: "工具箱", link: "/developer-tools/", activeMatch: "/developer-tools/" },
+    externalLink
+  );
 
   return defineConfig<ThemeConfig>({
     lang: "zh-CN",
@@ -99,7 +109,17 @@ const config = async (): Promise<UserConfig<ThemeConfig>> => {
       "./index",
       /^http:\/\/localhost(?::\d+)?/
     ],
+    // 兼容历史 Markdown 中的原生 HTML 标签，避免 Vue 将其当作未注册组件。
+    // 保留 packages 中的原文，不需要改写各篇笔记。
+    vue: {
+      template: {
+        compilerOptions: {
+          isCustomElement: tag => tag === "font" || tag === "center"
+        }
+      }
+    },
     markdown: {
+      codeCopyButton: { tooltipText: "复制代码", copiedText: "已复制" },
       // 兼容历史文档中的语言别名；无法确定语法的标记按纯文本显示。
       languageAlias: {
         vu: "vue",
@@ -129,14 +149,14 @@ const config = async (): Promise<UserConfig<ThemeConfig>> => {
         {
           rel: "icon",
           type: "image/svg+xml",
-          href: "/favicon.svg",
+          href: "/micro-scaff-mark.svg",
         },
       ],
       [
         "meta",
         {
           name: "theme-color",
-          content: "#26a8f2",
+          content: "#4F46E5",
         },
       ],
       [
@@ -150,7 +170,7 @@ const config = async (): Promise<UserConfig<ThemeConfig>> => {
         "meta",
         {
           property: "og:site_name",
-          content: "Micro Tools",
+          content: "Micro Scaff",
         },
       ],
     ],
@@ -193,38 +213,13 @@ const config = async (): Promise<UserConfig<ThemeConfig>> => {
           }
         }
       },
-      logo: "/favicon.svg",
+      logo: "/micro-scaff-mark.svg",
       nav,
       sidebar,
       socialLinks: [
         {
           icon: "github",
           link: "https://github.com/micro-scaff/",
-        },
-        {
-          icon: "juejin",
-          link: "https://juejin.im/user/3465273327490062/posts",
-        },
-        {
-          icon: "npm",
-          link: "https://www.npmjs.com/~not-have-warehouse",
-        },
-        {
-          icon: "csdn",
-          link: "https://blog.csdn.net/qq_45669178",
-        },
-        {
-          icon: {
-            svg: '<svg role="img" viewBox="0 0 24 24"><path d="M24 5.457v13.909c0 .904-.732 1.636-1.636 1.636h-3.819V11.73L12 16.64l-6.545-4.91v9.636H1.636A1.636 1.636 0 0 1 0 19.366V5.457c0-2.023 2.309-3.178 3.927-1.964L5.455 4.64 12 9.548l6.545-4.91 1.528-1.145C21.69 2.28 24 3.434 24 5.457z"/></svg>',
-          },
-          link: "mailto:2233792530@qq.com",
-        },
-        {
-          icon: {
-            svg: '<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="16 18 22 12 16 6"/><polyline points="8 6 2 12 8 18"/></svg>',
-          },
-          link: "https://github.com/Not-have/demo/",
-          ariaLabel: "学习 Demo",
         },
       ],
       footer: {

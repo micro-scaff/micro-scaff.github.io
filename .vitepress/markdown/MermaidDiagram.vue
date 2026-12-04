@@ -363,35 +363,45 @@ onBeforeUnmount(() => {
 <style scoped>
 .mermaid-diagram {
   margin: 20px 0;
-  border: 1px solid var(--vp-c-divider);
-  border-radius: 12px;
-  background: var(--vp-c-bg-soft);
+  border: 1px solid var(--ms-border);
+  border-radius: var(--ms-radius-md);
+  overflow: hidden;
+  background: var(--ms-surface-muted);
 }
 
 .mermaid-diagram__toolbar {
   display: flex;
   gap: 6px;
   align-items: center;
+  flex-wrap: wrap;
   padding: 8px;
-  border-bottom: 1px solid var(--vp-c-divider);
+  border-bottom: 1px solid var(--ms-border);
+  background: var(--ms-surface-subtle);
 }
 
 .mermaid-diagram__toolbar button {
-  min-width: 32px;
-  height: 30px;
+  min-width: 36px;
+  height: 36px;
   padding: 0 10px;
-  border: 1px solid var(--vp-c-divider);
-  border-radius: 6px;
+  border: 1px solid var(--ms-border);
+  border-radius: var(--ms-radius-sm);
   color: var(--vp-c-text-1);
-  background: var(--vp-c-bg);
+  background: var(--ms-surface);
   font: inherit;
   font-size: 13px;
   cursor: pointer;
+  transition: background-color var(--ms-motion-fast) ease, border-color var(--ms-motion-fast) ease;
+}
+
+.mermaid-diagram__toolbar button:focus-visible {
+  outline: 2px solid var(--vp-c-brand-1);
+  outline-offset: 2px;
 }
 
 .mermaid-diagram__toolbar button:hover:not(:disabled) {
   border-color: var(--vp-c-brand-1);
   color: var(--vp-c-brand-1);
+  background: var(--vp-c-brand-soft);
 }
 
 .mermaid-diagram__toolbar button:disabled {
@@ -401,6 +411,7 @@ onBeforeUnmount(() => {
 
 .mermaid-diagram__zoom {
   width: 64px;
+  font-variant-numeric: tabular-nums;
 }
 
 .mermaid-diagram__fullscreen {
@@ -478,7 +489,7 @@ onBeforeUnmount(() => {
   margin: 0;
   border: 0;
   border-radius: 0;
-  background: var(--vp-c-bg);
+  background: var(--ms-surface);
 }
 
 .mermaid-diagram:fullscreen .mermaid-diagram__viewport {
@@ -486,8 +497,20 @@ onBeforeUnmount(() => {
   min-height: 0;
 }
 
+@media (max-width: 639px) {
+  .mermaid-diagram__toolbar button {
+    min-width: 44px;
+    height: 44px;
+  }
+
+  .mermaid-diagram__viewport {
+    padding: 12px;
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
-  .mermaid-diagram__canvas {
+  .mermaid-diagram__canvas,
+  .mermaid-diagram__toolbar button {
     transition: none;
   }
 }

@@ -138,12 +138,12 @@ onUnmounted(() => {
   /* 短标题按内容收缩，长标题最多 26rem，视口两侧各留 12px。 */
   max-width: min(26rem, calc(100vw - 24px));
   padding: 8px 12px;
-  border: 1px solid var(--vp-c-divider);
-  border-radius: 6px;
+  border: 1px solid var(--ms-border);
+  border-radius: var(--ms-radius-md);
   /* 使用主题变量，明暗模式切换时自动保持配色一致。 */
-  background: var(--vp-c-bg-elv);
+  background: var(--ms-surface);
   color: var(--vp-c-text-1);
-  box-shadow: var(--vp-shadow-2);
+  box-shadow: var(--ms-shadow-popover);
   font-size: 14px;
   line-height: 1.6;
   white-space: normal;
@@ -155,10 +155,6 @@ onUnmounted(() => {
 @media (min-width: 960px) {
   .outline-tooltip {
     padding: 12px 16px;
-    border-color: var(--ms-border);
-    border-radius: 10px;
-    background: var(--ms-surface);
-    box-shadow: 0 8px 16px rgb(0 0 0 / 6%), 0 20px 48px rgb(0 0 0 / 12%);
     font-size: 13px;
     line-height: 1.8;
   }

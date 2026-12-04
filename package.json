@@ -9,7 +9,8 @@
     "boot": "rm -fr packages/ && npm i && npm run update:packages",
     "docs:dev": "npm run copy:md && vitepress dev",
     "docs:build": "npm run copy:md && vitepress build",
-    "docs:preview": "vitepress preview"
+    "docs:preview": "vitepress preview",
+    "docs:check": "npm run docs:build && node --test scripts/tests/*.test.mjs"
   },
   "keywords": [],
   "author": "",
@@ -17,6 +18,7 @@
   "devDependencies": {
     "@types/node": "^26.0.1",
     "mark.js": "^8.11.1",
+    "marked": "^16.4.2",
     "mermaid": "^12.1.0",
     "shiki": "^4.5.0",
     "vitepress": "^2.0.0-alpha.17"

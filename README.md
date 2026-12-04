@@ -1,6 +1,17 @@
 # micro-scaff.github.io
 文档
 
+## 知识库与独立工具页
+
+- 首页提供分类、精选、最近更新、本机阅读记录及收藏。
+- `/document-center/`：全部文档、分类筛选、最近阅读、收藏。
+- `/developer-tools/`：JSON、时间戳、颜色、编码、正则与 Markdown 工具，数据在浏览器本地处理。
+- 阅读记录、收藏和阅读设置保存在当前浏览器，不需要账号或服务端。
+
+独立功能页源码位于 `pages/`，组件和主题位于 `.vitepress/theme/`。构建时自动复制页面，不必修改 `packages/` 内的原始文档。
+
+运行 `npm run docs:check` 可完成生产构建与自动化回归测试。
+
 ## 更新 packages
 
 执行下面的命令会根据 `.gitmodules` 拉取或更新 `packages` 目录下的仓库：
