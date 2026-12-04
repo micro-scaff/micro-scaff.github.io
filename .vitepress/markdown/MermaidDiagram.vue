@@ -214,13 +214,17 @@ async function renderDiagram(): Promise<void> {
         startOnLoad: false,
         securityLevel: "strict",
         suppressErrorRendering: true,
-        theme: isDark.value ? "dark" : "default"
+        theme: isDark.value ? "dark" : "default",
+        // 注入 SVG 内部，测量和最终显示时都生效。Mermaid 会给规则加上
+        // 图表 ID，避免正文及阅读偏好的 p 行高覆盖标签的实际行高。
+        themeCSS: "foreignObject p { margin: 0; line-height: inherit; }"
       });
 
       const id = `mermaid-diagram-${++diagramId}`;
       const { svg, bindFunctions } = await mermaid.render(
         id,
-        decodedSource.value
+        decodedSource.value,
+        container.value
       );
 
       if (!container.value || renderVersion !== componentRenderVersion) {
@@ -485,22 +489,6 @@ onBeforeUnmount(() => {
 .mermaid-diagram__canvas :deep(svg) {
   max-width: 100%;
   height: auto;
-}
-
-/*
- * Mermaid 使用 foreignObject + HTML 标签绘制节点文字。VitePress 的正文样式
- * 会给其中的 p 标签增加上下边距和较大的行高，但 Mermaid 计算节点尺寸时并
- * 不包含这些外部样式，最终会导致末行文字被节点边界裁切。
- */
-.mermaid-diagram__canvas :deep(.nodeLabel),
-.mermaid-diagram__canvas :deep(.edgeLabel),
-.mermaid-diagram__canvas :deep(.cluster-label) {
-  line-height: normal;
-}
-
-.mermaid-diagram__canvas :deep(foreignObject p) {
-  margin: 0;
-  line-height: normal;
 }
 
 .mermaid-diagram:fullscreen {
