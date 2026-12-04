@@ -7,7 +7,8 @@ import { computed, onMounted, ref, watch } from 'vue';
 import { useRoute, useRouter, withBase } from 'vitepress';
 import UiIcon from './UiIcon.vue';
 import UiSelect from './UiSelect.vue';
-import { documents, findDocument, formatDocumentDate, type CatalogDocument } from './document-catalog';
+import { visibleDocuments as centerDocuments, visibleDocumentUrls, findDocument, formatDocumentDate, type CatalogDocument } from './document-catalog';
+import { documentSections } from '../document-visibility';
 import { useReadingState } from './reading-state';
 import { compareDocumentTitles } from '../document-sort';
 
@@ -20,9 +21,7 @@ const views: { value: View; label: string }[] = [
 ];
 const sectionOptions = [
   { value: 'all', label: '全部分类' },
-  { value: 'micro-tools', label: '工具与组件' },
-  { value: 'learn', label: '学习笔记' },
-  { value: 'projects', label: '项目实践' }
+  ...documentSections
 ];
 const view = ref<View>('all');
 const section = ref('all');
@@ -81,16 +80,14 @@ function changeSection(next: string) {
 }
 
 // 文档中心仅展示这三个分区，收藏和阅读记录也使用同一范围。
-const centerDocuments = documents.filter(doc => !doc.relative.startsWith('interview-files/'));
-const centerDocumentUrls = new Set(centerDocuments.map(doc => doc.url));
 const recentEntries = computed<Entry[]>(() => recent.value.flatMap(record => {
   const doc = findDocument(record.url);
-  return doc && centerDocumentUrls.has(doc.url)
+  return doc && visibleDocumentUrls.has(doc.url)
     ? [{ doc, activityAt: record.visitedAt, progress: record.progress }] : [];
 }));
 const bookmarkEntries = computed<Entry[]>(() => bookmarks.value.flatMap(record => {
   const doc = findDocument(record.url);
-  return doc && centerDocumentUrls.has(doc.url)
+  return doc && visibleDocumentUrls.has(doc.url)
     ? [{ doc, activityAt: record.savedAt }] : [];
 }));
 const entries = computed<Entry[]>(() => {

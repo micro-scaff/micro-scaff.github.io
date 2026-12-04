@@ -1,9 +1,8 @@
 <script setup lang="ts">
 import { useData } from "vitepress";
-import catalog from "../generated/documents.json";
+import { visibleDocuments } from './document-catalog';
 
 const { theme } = useData();
-const visibleDocuments = catalog.documents.filter(doc => !doc.relative.startsWith('interview-files/'));
 const documentCount = visibleDocuments.length;
 const sectionCount = new Set(visibleDocuments.map(doc => doc.section)).size;
 

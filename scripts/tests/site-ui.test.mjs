@@ -9,7 +9,11 @@ const { documents } = JSON.parse(fs.readFileSync('.vitepress/generated/documents
 
 test('首页和独立功能页持久源码正确生成，保留真实分类和已有入口', () => {
   const home = readHtml('index.html');
-  for (const text of ['知识分类', '工具与组件', '学习笔记', '面试资料', '项目实践', '我的阅读', '继续阅读', '我的收藏', '精选文档', '最近更新', '开发者工具箱', '搜索技术文档']) assert.ok(home.includes(text), text);
+  for (const text of ['知识分类', '工具与组件', '学习笔记', '项目实践', '我的阅读', '继续阅读', '我的收藏', '精选文档', '最近更新', '开发者工具箱', '搜索技术文档']) assert.ok(home.includes(text), text);
+  assert.doesNotMatch(home, /面试资料|interview-files/);
+  assert.match(home, /<strong[^>]*>3<\/strong> 大知识分类/);
+  const visibleCount = documents.filter(doc => !doc.relative.startsWith('interview-files/')).length;
+  assert.match(home, new RegExp(`<strong[^>]*>${visibleCount}</strong> 篇文档`));
   assert.match(home, /\/document-center\//);
   assert.match(home, /\/developer-tools\//);
   const center = readHtml('document-center', 'index.html');

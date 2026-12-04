@@ -2,7 +2,7 @@
 import { computed } from 'vue';
 import { useData, withBase } from 'vitepress';
 import UiIcon from './UiIcon.vue';
-import { documents, findDocument, type CatalogDocument } from './document-catalog';
+import { documents, visibleDocuments, findDocument, type CatalogDocument } from './document-catalog';
 
 const { page } = useData();
 const current = computed(() => findDocument(page.value.relativePath));
@@ -24,7 +24,7 @@ const related = computed(() => {
   if (!doc) return [];
   const ownTerms = cachedTerms.get(doc.url) || new Set<string>();
   const ownFolder = doc.relative.split('/').slice(0, -1);
-  return documents.filter(candidate => candidate.url !== doc.url).map(candidate => {
+  return visibleDocuments.filter(candidate => candidate.url !== doc.url).map(candidate => {
     const directlyLinked = doc.relatedUrls?.includes(candidate.url) ?? false;
     const linksBack = candidate.relatedUrls?.includes(doc.url) ?? false;
     const sameSection = candidate.section === doc.section;

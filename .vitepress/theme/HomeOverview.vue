@@ -7,12 +7,12 @@ import { computed } from "vue";
 import { withBase } from "vitepress";
 import UiIcon from "./UiIcon.vue";
 import homepage from "../generated/homepage.json";
-import catalog from "../generated/documents.json";
+import { visibleDocuments, visibleDocumentUrls } from './document-catalog';
 import { useReadingState } from "./reading-state";
 
 const { recent, bookmarks, removeBookmark, resumeUrl } = useReadingState();
-const recentPreview = computed(() => recent.value.slice(0, 3));
-const bookmarkPreview = computed(() => bookmarks.value.slice(0, 3));
+const recentPreview = computed(() => recent.value.filter(record => visibleDocumentUrls.has(record.url)).slice(0, 3));
+const bookmarkPreview = computed(() => bookmarks.value.filter(record => visibleDocumentUrls.has(record.url)).slice(0, 3));
 const formatDate = (date: string) => new Intl.DateTimeFormat("zh-CN", { timeZone: "Asia/Shanghai", year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date(date));
 const percent = (value: number) => Math.max(0, Math.min(100, Math.round(value || 0)));
 
@@ -39,7 +39,7 @@ const entries = [
     section: "projects",
   },
 ].map(entry => {
-  const docs = catalog.documents.filter(doc => doc.section === entry.title);
+  const docs = visibleDocuments.filter(doc => doc.section === entry.title);
   return {
     ...entry,
     count: docs.length,
@@ -54,7 +54,7 @@ const topics = [
   { title: "框架生态", icon: "layers", relative: "micro-tools/packages-vue/vue-components.md" },
   { title: "工程化", icon: "tools", relative: "learn/Webpack.md" },
 ].flatMap(topic => {
-  const doc = catalog.documents.find(doc => doc.relative === topic.relative);
+  const doc = visibleDocuments.find(doc => doc.relative === topic.relative);
   return doc ? [{ ...topic, link: doc.url }] : [];
 });
 </script>

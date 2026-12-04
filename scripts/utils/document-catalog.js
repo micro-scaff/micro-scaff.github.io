@@ -6,6 +6,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { execFileSync } from 'node:child_process';
 import { normalizeDocumentUrl } from '../../.vitepress/document-paths.ts';
+import { isVisibleDocument } from '../../.vitepress/document-visibility.ts';
 
 const sources = new Map();
 export function registerDocument(source, target) {
@@ -99,8 +100,9 @@ export function writeDocumentCatalog(projectRoot) {
   for (const doc of documents) doc.relatedUrls = extractRelatedUrls(contentsByUrl.get(doc.url), doc.url, documentByKey);
 
   const featuredPaths = ['learn/Agent 智能体.md', 'learn/Webpack.md', 'micro-tools/packages-agent/skills.md', 'projects/flow-talk/server/docs/部署指南.md'];
-  const featured = featuredPaths.map(relative => documents.find(doc => doc.relative === relative)).filter(Boolean);
-  const recent = documents.filter(doc => doc.updated).sort((a, b) => Date.parse(b.updated) - Date.parse(a.updated) || a.relative.localeCompare(b.relative, 'zh-CN')).slice(0, 6);
+  const visibleDocuments = documents.filter(isVisibleDocument);
+  const featured = featuredPaths.map(relative => visibleDocuments.find(doc => doc.relative === relative)).filter(Boolean);
+  const recent = visibleDocuments.filter(doc => doc.updated).sort((a, b) => Date.parse(b.updated) - Date.parse(a.updated) || a.relative.localeCompare(b.relative, 'zh-CN')).slice(0, 6);
   fs.mkdirSync(path.join(projectRoot, '.vitepress/generated'), { recursive: true });
   fs.writeFileSync(path.join(projectRoot, '.vitepress/generated/homepage.json'), JSON.stringify({ featured, recent }, null, 2) + '\n');
   fs.writeFileSync(path.join(projectRoot, '.vitepress/generated/documents.json'), JSON.stringify({ documents }, null, 2) + '\n');

@@ -4,6 +4,7 @@
  */
 import catalog from '../generated/documents.json';
 import { normalizeDocumentUrl } from '../document-paths';
+import { isVisibleDocument } from '../document-visibility';
 
 export { normalizeDocumentUrl };
 
@@ -18,6 +19,8 @@ export interface CatalogDocument {
 }
 
 export const documents: readonly CatalogDocument[] = catalog.documents;
+export const visibleDocuments = documents.filter(isVisibleDocument);
+export const visibleDocumentUrls = new Set(visibleDocuments.map(doc => doc.url));
 const byPath = new Map(documents.map(doc => [normalizeDocumentUrl(doc.url), doc]));
 
 /** Finds only real catalog documents, never standalone utilities or generated layout pages. */

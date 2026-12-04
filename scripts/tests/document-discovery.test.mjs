@@ -16,7 +16,7 @@ test('文档目录保留源文件更新日期，不再生成面包屑概览页',
     fs.mkdirSync(repo);
     execFileSync('git', ['init', '-q', repo]);
     const git = args => execFileSync('git', ['-C', repo, ...args], { stdio: 'pipe', env: { ...process.env, GIT_AUTHOR_DATE: '2025-01-02T12:00:00+08:00', GIT_COMMITTER_DATE: '2025-01-02T12:00:00+08:00' } });
-    for (const [file, content] of [['learn/工程化/Webpack.md', '# 一、构建流程\n正文'], ['learn/工程化/README.md', '# 工程化概览'], ['learn/未提交.md', '# 新文章'], ['learn/myindex.md', '# 边界文件名']]) {
+    for (const [file, content] of [['learn/工程化/Webpack.md', '# 一、构建流程\n正文'], ['learn/工程化/README.md', '# 工程化概览'], ['learn/未提交.md', '# 新文章'], ['learn/myindex.md', '# 边界文件名'], ['interview-files/hidden.md', '# 隐藏分类文章']]) {
       const source = path.join(repo, file);
       const target = path.join(site, 'src', file);
       fs.mkdirSync(path.dirname(source), { recursive: true });
@@ -25,7 +25,7 @@ test('文档目录保留源文件更新日期，不再生成面包屑概览页',
       fs.writeFileSync(target, content);
       registerDocument(source, target);
     }
-    git(['add', 'learn/工程化']);
+    git(['add', 'learn/工程化', 'interview-files']);
     git(['-c', 'user.name=Test', '-c', 'user.email=test@example.com', 'commit', '-qm', 'docs']);
     writeDocumentCatalog(site);
     const catalog = JSON.parse(fs.readFileSync(path.join(site, '.vitepress/generated/documents.json')));
@@ -39,6 +39,10 @@ test('文档目录保留源文件更新日期，不再生成面包屑概览页',
     assert.ok(!('parents' in catalog));
     const home = JSON.parse(fs.readFileSync(path.join(site, '.vitepress/generated/homepage.json')));
     assert.ok(home.recent.every(doc => doc.updated));
+    assert.ok(home.recent.length > 0);
+    assert.ok(home.recent.every(doc => !doc.relative.startsWith('interview-files/')));
+    assert.ok(home.featured.every(doc => !doc.relative.startsWith('interview-files/')));
+    assert.ok(catalog.documents.some(doc => doc.relative === 'interview-files/hidden.md'), '保留原文章访问信息');
   } finally { fs.rmSync(fixture, { recursive: true, force: true }); }
 });
 
