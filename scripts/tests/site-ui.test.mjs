@@ -36,12 +36,15 @@ test('真实文档路由均发布且不被新功能页混入目录', () => {
   }
 });
 
-test('文档中心一次展示完整目录，不再截断为分页结果', () => {
-  const center = readHtml('document-center', 'index.html');
-  assert.equal((center.match(/class="document-card"/g) || []).length, documents.length);
+test('文档中心完整展示所需分区，排除面试资料且不分页', () => {
+  const center = readHtml('document-center', 'index.html').match(/<main class="document-center"[\s\S]*?<\/main>/)?.[0];
+  assert.ok(center, '应生成文档中心内容');
+  const visible = documents.filter(doc => !doc.relative.startsWith('interview-files/'));
+  assert.equal((center.match(/class="document-card"/g) || []).length, visible.length);
   for (const doc of documents) {
-    assert.ok(center.includes(`href="${doc.url}"`), `文档列表缺少 ${doc.relative}`);
+    assert.equal(center.includes(`href="${doc.url}"`), !doc.relative.startsWith('interview-files/'), doc.relative);
   }
+  assert.doesNotMatch(center, /面试资料|interview-files/);
   assert.doesNotMatch(center, /文档列表分页|center-pagination|上一页|下一页/);
 });
 

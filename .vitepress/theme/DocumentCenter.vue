@@ -22,7 +22,6 @@ const sectionOptions = [
   { value: 'all', label: '全部分类' },
   { value: 'micro-tools', label: '工具与组件' },
   { value: 'learn', label: '学习笔记' },
-  { value: 'interview-files', label: '面试资料' },
   { value: 'projects', label: '项目实践' }
 ];
 const view = ref<View>('all');
@@ -81,23 +80,28 @@ function changeSection(next: string) {
   applyFiltersToUrl();
 }
 
+// 文档中心仅展示这三个分区，收藏和阅读记录也使用同一范围。
+const centerDocuments = documents.filter(doc => !doc.relative.startsWith('interview-files/'));
+const centerDocumentUrls = new Set(centerDocuments.map(doc => doc.url));
+const recentEntries = computed<Entry[]>(() => recent.value.flatMap(record => {
+  const doc = findDocument(record.url);
+  return doc && centerDocumentUrls.has(doc.url)
+    ? [{ doc, activityAt: record.visitedAt, progress: record.progress }] : [];
+}));
+const bookmarkEntries = computed<Entry[]>(() => bookmarks.value.flatMap(record => {
+  const doc = findDocument(record.url);
+  return doc && centerDocumentUrls.has(doc.url)
+    ? [{ doc, activityAt: record.savedAt }] : [];
+}));
 const entries = computed<Entry[]>(() => {
-  if (view.value === 'all') return documents.map(doc => ({ doc }));
-  if (view.value === 'recent') {
-    return recent.value.flatMap(record => {
-      const doc = findDocument(record.url);
-      return doc ? [{ doc, activityAt: record.visitedAt, progress: record.progress }] : [];
-    });
-  }
-  return bookmarks.value.flatMap(record => {
-    const doc = findDocument(record.url);
-    return doc ? [{ doc, activityAt: record.savedAt }] : [];
-  });
+  if (view.value === 'recent') return recentEntries.value;
+  if (view.value === 'bookmarks') return bookmarkEntries.value;
+  return centerDocuments.map(doc => ({ doc }));
 });
 const counts = computed(() => Object.fromEntries(sectionOptions.map(option => [
   option.value, option.value === 'all' ? entries.value.length : entries.value.filter(item => item.doc.relative.startsWith(`${option.value}/`)).length
 ])));
-const viewCounts = computed(() => ({ all: documents.length, bookmarks: bookmarks.value.length, recent: recent.value.length }));
+const viewCounts = computed(() => ({ all: centerDocuments.length, bookmarks: bookmarkEntries.value.length, recent: recentEntries.value.length }));
 const normalizeText = (value: string) => value.normalize('NFKC').toLocaleLowerCase('zh-CN');
 const dateValue = (value: string | number | null | undefined) => {
   if (value === null || value === undefined) return 0;
@@ -139,7 +143,7 @@ const progressValue = (value: number | undefined) => Math.max(0, Math.min(100, M
           <h1 id="document-center-title">全部文档</h1>
           <p>按分类浏览技术知识，快速找到需要的文档，也可以继续上次的阅读。</p>
         </div>
-        <div class="center-total"><strong>{{ documents.length }}</strong><span>篇文档</span></div>
+        <div class="center-total"><strong>{{ centerDocuments.length }}</strong><span>篇文档</span></div>
       </div>
     </header>
 
@@ -176,7 +180,7 @@ const progressValue = (value: number | undefined) => Math.max(0, Math.min(100, M
     <section class="center-results" aria-label="文档列表">
       <div class="results-heading">
         <p role="status" aria-live="polite">{{ view === 'all' ? '找到' : '显示' }} <strong>{{ filteredEntries.length }}</strong> 篇文档</p>
-        <div v-if="view === 'recent' && recent.length" class="clear-controls">
+        <div v-if="view === 'recent' && entries.length" class="clear-controls">
           <template v-if="confirmClear">
             <span>确定清空本机记录？</span>
             <button type="button" class="text-control" @click="confirmClearHistory">确认清空</button>

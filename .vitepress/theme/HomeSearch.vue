@@ -3,8 +3,9 @@ import { useData } from "vitepress";
 import catalog from "../generated/documents.json";
 
 const { theme } = useData();
-const documentCount = catalog.documents.length;
-const sectionCount = new Set(catalog.documents.map(doc => doc.section)).size;
+const visibleDocuments = catalog.documents.filter(doc => !doc.relative.startsWith('interview-files/'));
+const documentCount = visibleDocuments.length;
+const sectionCount = new Set(visibleDocuments.map(doc => doc.section)).size;
 
 function openSearch() {
   // Keep a single search dialog, index, keyboard handler and highlighting pipeline.
