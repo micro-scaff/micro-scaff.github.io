@@ -65,7 +65,7 @@ const topics = [
       <div class="home-section-heading">
         <div>
           <p class="home-eyebrow">探索知识库</p>
-          <h2 id="home-explore-title">知识分类</h2>
+          <h2 id="home-explore-title">常用知识分类</h2>
         </div>
         <a class="home-section-more" :href="withBase('/document-center/')">全部文档 <UiIcon name="arrow" :size="16" /></a>
       </div>
@@ -89,7 +89,7 @@ const topics = [
       <div v-if="topics.length" class="home-topic-bar">
         <span class="home-topic-label">技术专题</span>
         <a v-for="topic in topics" :key="topic.link" :href="withBase(topic.link)" class="home-topic-link">
-          <UiIcon :name="topic.icon" :size="17" />
+          <UiIcon :name="topic.icon" :size="16" />
           {{ topic.title }}
         </a>
       </div>
@@ -205,16 +205,20 @@ const topics = [
 <style scoped>
 .home-section-more {
   display: inline-flex;
-  min-height: 36px;
+  min-height: var(--ms-form-compact-height, 32px);
   align-items: center;
   justify-content: flex-start;
-  gap: 5px;
+  gap: 6px;
   color: var(--vp-c-brand-1);
   font-size: 13px;
   font-weight: 550;
-  line-height: 1.5;
+  line-height: var(--ms-form-line-height, 20px);
   text-decoration: none;
   white-space: nowrap;
+}
+
+.home-section-more svg {
+  flex: none;
 }
 
 .home-section-more:hover {
@@ -227,7 +231,7 @@ const topics = [
 .home-bookmark-remove:focus-visible {
   outline: 2px solid var(--vp-c-brand-1);
   outline-offset: 2px;
-  border-radius: 5px;
+  border-radius: var(--ms-form-radius, 8px);
 }
 
 .home-card-meta strong {
@@ -255,13 +259,14 @@ const topics = [
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  min-height: 36px;
-  padding: 6px 12px;
+  min-height: var(--ms-form-compact-height, 32px);
+  padding: 4px var(--ms-form-padding, 12px);
   border: 1px solid var(--ms-border);
-  border-radius: var(--ms-radius-md, 10px);
+  border-radius: var(--ms-form-radius, 8px);
   background: var(--ms-surface);
   color: var(--vp-c-text-1);
   font-size: 13px;
+  line-height: var(--ms-form-line-height, 20px);
   transition: color 180ms ease, border-color 180ms ease;
 }
 
@@ -287,10 +292,23 @@ const topics = [
   flex-wrap: wrap;
 }
 
+.home-reading-heading {
+  min-height: var(--ms-form-compact-height, 32px);
+  gap: 8px;
+}
+
+.home-reading-heading > svg {
+  flex: none;
+}
+
+.home-reading-heading :is(h2, h3) {
+  font-size: 18px;
+  line-height: 1.5;
+}
+
 .personal-heading h3 {
   flex: 1;
   min-width: 0;
-  font-size: 17px;
   font-weight: 650;
 }
 
@@ -298,10 +316,11 @@ const topics = [
   display: flex;
   flex-direction: column;
   align-items: center;
-  justify-content: center;
-  min-height: 165px;
-  padding: 12px 8px;
-  gap: 6px;
+  /* 两个个人阅读面板的空态从同一位置开始，是否有操作链接不影响图标和说明的对齐。 */
+  justify-content: flex-start;
+  min-height: 176px;
+  padding: 16px 8px;
+  gap: 8px;
   text-align: center;
 }
 
@@ -377,11 +396,22 @@ const topics = [
   flex-wrap: nowrap;
 }
 
+/* 编号和文档图标使用相同的 20px 前导槽，左右列表标题起点一致。 */
+.home-document-link > :is(svg:first-child, .home-document-number) {
+  flex: 0 0 20px;
+  width: 20px;
+  text-align: center;
+}
+
+.home-document-link > svg:first-child {
+  height: 20px;
+}
+
 .home-bookmark-item {
   display: flex;
   min-width: 0;
   align-items: center;
-  gap: 4px;
+  gap: 8px;
   border-top: 1px solid var(--ms-border);
 }
 
@@ -395,10 +425,9 @@ const topics = [
   flex: none;
   display: inline-grid;
   place-items: center;
-  padding: 8px;
-  width: 36px;
-  height: 36px;
-  border-radius: 8px;
+  width: var(--ms-form-compact-height, 32px);
+  height: var(--ms-form-compact-height, 32px);
+  border-radius: var(--ms-form-radius, 8px);
   color: var(--vp-c-text-2);
   cursor: pointer;
 }
@@ -450,11 +479,19 @@ const topics = [
   .home-topic-link,
   .home-section-more,
   .home-bookmark-remove {
-    min-height: 44px;
+    min-height: var(--ms-form-height, 44px);
   }
 
   .home-bookmark-remove {
-    width: 44px;
+    width: var(--ms-form-height, 44px);
+  }
+
+  .home-reading-heading > span {
+    margin-inline-start: 28px;
+  }
+
+  .home-document-link time {
+    padding-inline-start: 32px;
   }
 
   .home-toolbox > .home-section-more {

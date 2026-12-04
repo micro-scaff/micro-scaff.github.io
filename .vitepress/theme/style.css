@@ -32,7 +32,15 @@
   --ms-brand-outline: rgb(79 70 229 / 24%);
   --ms-motion-fast: 160ms;
   --ms-font-caption: 0.8125rem;
-  --ms-control-height: 40px;
+  /* 表单尺寸：同一行输入框、普通操作按钮、状态块共用高度；紧凑操作可用 32px。 */
+  --ms-form-height: 44px;
+  --ms-form-compact-height: 32px;
+  --ms-form-padding: 12px;
+  --ms-form-radius: 8px;
+  --ms-form-line-height: 20px;
+  --ms-control-height: var(--ms-form-height);
+  --ms-select-arrow: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 12 12'%3E%3Cpath d='m1 4 5 5 5-5' fill='none' stroke='%2362677c' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+  --ms-form-color-scheme: light;
   --ms-icon-size: 20px;
   --ms-reading-leading: 1.85;
 
@@ -108,9 +116,55 @@
   --ms-shadow-dialog: 0 20px 64px rgb(0 0 0 / 48%);
   --ms-backdrop: rgb(8 9 18 / 68%);
   --ms-brand-outline: rgb(165 180 252 / 28%);
+  --ms-select-arrow: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 12 12'%3E%3Cpath d='m1 4 5 5 5-5' fill='none' stroke='%23b1b4c9' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+  --ms-form-color-scheme: dark;
   --vp-c-brand-1: #a5b4fc;
   --vp-c-brand-2: #c7d2fe;
   --vp-c-brand-soft: rgb(165 180 252 / 13%);
+}
+
+/*
+ * 保留原生单选 select 的键盘交互、菜单、辅助技术支持，只统一闭合时的箭头。
+ * 文字和箭头分别距边框 12px；末侧再预留箭头宽度及文字间距，防止长选项遮挡图标。
+ * 不影响多选和列表型 select。提高选择器优先级，统一跨组件 scoped 样式。
+ */
+:root select:not([multiple]):not([size]),
+:root select:not([multiple])[size="1"] {
+  appearance: none;
+  box-sizing: border-box;
+  min-width: 0;
+  max-width: 100%;
+  min-height: var(--ms-form-height);
+  padding-block: 8px;
+  padding-inline: var(--ms-form-padding) calc(var(--ms-form-padding) * 2 + 16px);
+  line-height: var(--ms-form-line-height);
+  background-image: var(--ms-select-arrow);
+  background-size: 12px 12px;
+  background-repeat: no-repeat;
+  background-position: right var(--ms-form-padding) center;
+  color-scheme: var(--ms-form-color-scheme);
+  cursor: pointer;
+}
+
+:root [dir="rtl"] select:not([multiple]):not([size]),
+:root [dir="rtl"] select:not([multiple])[size="1"],
+:root select:not([multiple]):not([size]):dir(rtl),
+:root select:not([multiple])[size="1"]:dir(rtl) {
+  background-position: left var(--ms-form-padding) center;
+}
+
+:root select:disabled {
+  cursor: not-allowed;
+}
+
+/* 高对比系统模式交还原生箭头，避免背景图被系统隐藏。 */
+@media (forced-colors: active) {
+  :root select:not([multiple]):not([size]),
+  :root select:not([multiple])[size="1"] {
+    appearance: auto;
+    background-image: none;
+    padding-inline: var(--ms-form-padding);
+  }
 }
 
 /**
@@ -131,11 +185,6 @@
 
 .DocSearch {
   --docsearch-primary-color: var(--vp-c-brand-1) !important;
-}
-
-/* 外部链接菜单标题已带外链图标，不再额外展示下拉箭头或移动端展开符号。 */
-.VPNavMenuGroup:has(.external-link-menu-label) :is(.text-icon, .button-icon) {
-  display: none;
 }
 
 /* 正文图片默认可以点击预览；添加 no-preview 或 data-no-preview 可关闭。 */

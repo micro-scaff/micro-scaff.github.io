@@ -6,14 +6,18 @@ import {
   ref,
   watch
 } from "vue";
+import UiIcon from "./UiIcon.vue";
 
 const activeUrl = ref("");
+const activeAlt = ref("");
 const visible = ref(false);
 const scale = ref(1);
 const rotation = ref(0);
 const offsetX = ref(0);
 const offsetY = ref(0);
 const stage = ref<HTMLElement>();
+const viewer = ref<HTMLElement>();
+const closeButton = ref<HTMLButtonElement>();
 const previewImage = ref<HTMLImageElement>();
 const canDrag = ref(false);
 const dragging = ref(false);
@@ -25,6 +29,8 @@ const SCALE_STEP = 0.2;
 const WHEEL_SCALE_STEP = 0.08;
 
 let previousBodyOverflow = "";
+let bodyLocked = false;
+let previousFocus: HTMLElement | undefined;
 let dragState: {
   pointerId: number;
   startX: number;
@@ -178,6 +184,7 @@ function openFromImage(clickedImage: HTMLImageElement): void {
   }
 
   activeUrl.value = url;
+  activeAlt.value = clickedImage.alt.trim() || "预览图片";
   resetTransform();
   visible.value = true;
 }
@@ -205,7 +212,21 @@ function handleDocumentClick(event: MouseEvent): void {
 }
 
 function handleKeydown(event: KeyboardEvent): void {
-  if (!visible.value) {
+  if (!visible.value || event.defaultPrevented || event.metaKey || event.ctrlKey || event.altKey) {
+    return;
+  }
+
+  if (event.key === "Tab") {
+    // 预览是模态界面，聚焦范围限定在当前面板内，避免键盘操作落到遮罩后方。
+    const controls = viewer.value?.querySelectorAll<HTMLElement>("button:not([disabled]), [tabindex='0']");
+    if (!controls?.length) return;
+    const first = controls[0];
+    const last = controls[controls.length - 1];
+    const current = document.activeElement;
+    if (!viewer.value?.contains(current) || (event.shiftKey ? current === first : current === last)) {
+      event.preventDefault();
+      (event.shiftKey ? last : first).focus();
+    }
     return;
   }
 
@@ -215,6 +236,14 @@ function handleKeydown(event: KeyboardEvent): void {
     setScale(scale.value + SCALE_STEP);
   } else if (event.key === "-") {
     setScale(scale.value - SCALE_STEP);
+  } else if (event.target === stage.value && ["ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown"].includes(event.key)) {
+    // 键盘也能移动放大后的图片，不要求一定通过拖拽操作。
+    const step = 40;
+    if (event.key === "ArrowLeft") offsetX.value += step;
+    if (event.key === "ArrowRight") offsetX.value -= step;
+    if (event.key === "ArrowUp") offsetY.value += step;
+    if (event.key === "ArrowDown") offsetY.value -= step;
+    updatePanState();
   } else {
     return;
   }
@@ -230,12 +259,18 @@ function handleWheel(event: WheelEvent): void {
 
 watch(visible, value => {
   if (value) {
+    previousFocus = document.activeElement instanceof HTMLElement ? document.activeElement : undefined;
     previousBodyOverflow = document.body.style.overflow;
     document.body.style.overflow = "hidden";
+    bodyLocked = true;
+    void nextTick(() => { if (visible.value) closeButton.value?.focus({ preventScroll: true }); });
     return;
   }
 
-  document.body.style.overflow = previousBodyOverflow;
+  if (bodyLocked) document.body.style.overflow = previousBodyOverflow;
+  bodyLocked = false;
+  previousFocus?.focus({ preventScroll: true });
+  previousFocus = undefined;
 });
 
 onMounted(() => {
@@ -248,7 +283,7 @@ onBeforeUnmount(() => {
   document.removeEventListener("click", handleDocumentClick, true);
   window.removeEventListener("keydown", handleKeydown);
   window.removeEventListener("resize", updatePanState);
-  document.body.style.overflow = previousBodyOverflow;
+  if (bodyLocked) document.body.style.overflow = previousBodyOverflow;
 });
 </script>
 
@@ -256,6 +291,7 @@ onBeforeUnmount(() => {
   <Teleport to="body">
     <div
       v-if="visible"
+      ref="viewer"
       class="docs-image-viewer"
       role="dialog"
       aria-modal="true"
@@ -263,18 +299,22 @@ onBeforeUnmount(() => {
       @click.self="close"
     >
       <button
+        ref="closeButton"
         class="docs-image-viewer__close"
         type="button"
         title="关闭（Esc）"
         aria-label="关闭图片预览"
         @click="close"
       >
-        ×
+        <UiIcon name="close" :size="22" />
       </button>
 
       <div
         ref="stage"
         class="docs-image-viewer__stage"
+        role="region"
+        aria-label="图片预览区域，缩放后可用方向键移动"
+        tabindex="0"
         @click="handleStageClick"
         @wheel.prevent="handleWheel"
         @pointermove="dragImage"
@@ -290,7 +330,7 @@ onBeforeUnmount(() => {
             'is-dragging': dragging
           }"
           :src="activeUrl"
-          alt="预览图片"
+          :alt="activeAlt"
           draggable="false"
           :style="{
             transform: `translate(${offsetX}px, ${offsetY}px) scale(${scale}) rotate(${rotation}deg)`
@@ -305,18 +345,20 @@ onBeforeUnmount(() => {
           type="button"
           title="缩小（-）"
           aria-label="缩小图片"
+          :disabled="scale <= MIN_SCALE"
           @click="setScale(scale - SCALE_STEP)"
         >
-          −
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" aria-hidden="true"><path d="M5 12h14" /></svg>
         </button>
         <span>{{ Math.round(scale * 100) }}%</span>
         <button
           type="button"
           title="放大（+）"
           aria-label="放大图片"
+          :disabled="scale >= MAX_SCALE"
           @click="setScale(scale + SCALE_STEP)"
         >
-          ＋
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" aria-hidden="true"><path d="M5 12h14M12 5v14" /></svg>
         </button>
         <button
           type="button"
@@ -324,7 +366,7 @@ onBeforeUnmount(() => {
           aria-label="向左旋转图片"
           @click="rotate(-90)"
         >
-          ↶
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12a9 9 0 1 1 3 6.7M3 4v8h8" /></svg>
         </button>
         <button
           type="button"
@@ -332,7 +374,7 @@ onBeforeUnmount(() => {
           aria-label="向右旋转图片"
           @click="rotate(90)"
         >
-          ↷
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a9 9 0 1 0-3 6.7M21 4v8h-8" /></svg>
         </button>
       </div>
     </div>
@@ -344,9 +386,12 @@ onBeforeUnmount(() => {
   position: fixed;
   z-index: 10000;
   display: flex;
+  flex-direction: column;
   align-items: center;
-  justify-content: center;
+  gap: 8px;
   inset: 0;
+  /* 关闭按钮、画布和工具栏独立占位，低高度或窄屏下也不会覆盖图片。 */
+  padding: max(16px, env(safe-area-inset-top)) max(16px, env(safe-area-inset-right)) max(16px, env(safe-area-inset-bottom)) max(16px, env(safe-area-inset-left));
   background: rgb(12 12 24 / 94%);
 }
 
@@ -355,9 +400,10 @@ onBeforeUnmount(() => {
   overflow: hidden;
   align-items: center;
   justify-content: center;
+  flex: 1;
   width: 100%;
-  height: 100%;
-  padding: 72px 88px 96px;
+  min-height: 0;
+  min-width: 0;
 }
 
 .docs-image-viewer__image {
@@ -379,42 +425,50 @@ onBeforeUnmount(() => {
 }
 
 .docs-image-viewer button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
   border: 1px solid rgb(255 255 255 / 16%);
   color: #fff;
   background: rgb(255 255 255 / 10%);
   cursor: pointer;
+  line-height: var(--ms-form-line-height, 20px);
   transition: background-color var(--ms-motion-fast) ease, border-color var(--ms-motion-fast) ease;
 }
 
-.docs-image-viewer button:hover {
+.docs-image-viewer button:hover:not(:disabled) {
   border-color: rgb(165 180 252 / 65%);
   background: rgb(165 180 252 / 20%);
+}
+.docs-image-viewer button:disabled {
+  cursor: not-allowed;
+  opacity: .5;
 }
 
 .docs-image-viewer button:focus-visible {
   outline: 2px solid #a5b4fc;
   outline-offset: 3px;
 }
+.docs-image-viewer__stage:focus-visible {
+  outline: 2px solid #a5b4fc;
+  outline-offset: -2px;
+}
 
 .docs-image-viewer__close {
-  position: absolute;
-  z-index: 2;
-  top: 22px;
-  right: 24px;
-  width: 44px;
-  height: 44px;
-  border-radius: var(--ms-radius-md);
-  font-size: 32px;
-  line-height: 40px;
+  align-self: flex-end;
+  width: var(--ms-form-height, 44px);
+  height: var(--ms-form-height, 44px);
+  border-radius: var(--ms-form-radius, 8px);
 }
 
 .docs-image-viewer__toolbar {
-  position: absolute;
-  z-index: 2;
-  bottom: 24px;
-  left: 50%;
   display: flex;
   align-items: center;
+  justify-content: center;
+  flex-wrap: wrap;
+  flex: none;
+  max-width: 100%;
   gap: 8px;
   padding: 10px;
   border: 1px solid rgb(255 255 255 / 16%);
@@ -424,42 +478,37 @@ onBeforeUnmount(() => {
   box-shadow: var(--ms-shadow-dialog);
   font-size: var(--ms-font-caption);
   font-variant-numeric: tabular-nums;
-  transform: translateX(-50%);
   white-space: nowrap;
+}
+.docs-image-viewer__toolbar span {
+  min-width: 48px;
+  text-align: center;
 }
 
 .docs-image-viewer__toolbar button {
-  min-width: 40px;
-  height: 40px;
-  padding: 0 9px;
-  border-radius: var(--ms-radius-sm);
-  font-size: 16px;
+  min-width: var(--ms-form-height, 44px);
+  height: var(--ms-form-height, 44px);
+  padding: 0 8px;
+  border-radius: var(--ms-form-radius, 8px);
 }
 
 @media (max-width: 640px) {
-  .docs-image-viewer__stage {
-    padding: 64px 20px 104px;
-  }
-
   .docs-image-viewer__toolbar {
-    bottom: max(24px, env(safe-area-inset-bottom));
-    max-width: calc(100vw - 32px);
-    overflow-x: auto;
-  }
-
-  .docs-image-viewer__toolbar button {
-    min-width: 44px;
-    height: 44px;
+    padding: 8px;
   }
 }
 @media (min-width: 960px) {
   .docs-image-viewer {
     background: rgb(12 12 24 / 92%);
+    padding: 28px 32px 32px;
+  }
+
+  .docs-image-viewer__stage {
+    width: calc(100% - 64px);
   }
 
   .docs-image-viewer__toolbar {
-    bottom: 32px;
-    gap: 10px;
+    gap: 8px;
     padding: 10px 14px;
     border: 1px solid rgb(255 255 255 / 18%);
     border-radius: var(--ms-radius-lg);
@@ -469,22 +518,8 @@ onBeforeUnmount(() => {
     font-variant-numeric: tabular-nums;
   }
 
-  .docs-image-viewer__toolbar span {
-    min-width: 48px;
-    text-align: center;
-  }
-
-  .docs-image-viewer__toolbar button {
-    min-width: 40px;
-    height: 40px;
-    border-radius: var(--ms-radius-sm);
-  }
-
   .docs-image-viewer__close {
-    top: 28px;
-    right: 32px;
     border: 1px solid rgb(255 255 255 / 18%);
-    border-radius: var(--ms-radius-md);
   }
 }
 

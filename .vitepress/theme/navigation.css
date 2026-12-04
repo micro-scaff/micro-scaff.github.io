@@ -36,21 +36,22 @@
   }
 
   .Layout .VPNavBarMenuLink,
-  .Layout .VPNavBarMenuGroup > .button {
-    min-height: 38px;
-    height: 38px;
-    padding-inline: 9px;
+  .Layout .VPNavBar .VPFlyout > .button {
+    min-height: var(--ms-form-height, 44px);
+    height: var(--ms-form-height, 44px);
+    padding-inline: var(--ms-form-padding, 12px);
     border-radius: var(--ms-radius-md);
   }
 
-  .Layout .VPNavBarMenuGroup > .button .text {
-    line-height: 38px;
+  .Layout .VPNavBar .VPFlyout > .button .text {
+    line-height: var(--ms-form-line-height, 20px);
   }
 
-  /* 菜单外壳紧贴按钮，视觉间距放在壳内，避免 pointerleave 穿过空隙关闭菜单。 */
-  .Layout .VPNavBarMenuGroup > .menu {
+  /* 所有桌面下拉（含窄屏“更多”）采用相同外壳边界和视觉顶部间距，
+   * pointerleave 从按钮进入菜单时不会跨过无法悬停的空白。 */
+  .Layout .VPNavBar .VPFlyout > .menu {
     top: 100%;
-    padding-top: 14px;
+    padding-top: calc((var(--vp-nav-height) - var(--ms-form-height, 44px)) / 2 + 4px);
   }
 }
 
@@ -74,7 +75,7 @@
 }
 
 .Layout .VPNavBar .VPMenuLink .link {
-  min-height: 36px;
+  min-height: var(--ms-form-height, 44px);
   border-radius: var(--ms-radius-sm);
 }
 
@@ -122,6 +123,7 @@
 .Layout .VPSidebarItem > .item {
   align-items: center;
   min-width: 0;
+  min-height: var(--ms-form-compact-height, 32px);
   margin: 2px 0;
   border-radius: var(--ms-radius-sm);
   transition: background-color 160ms ease;
@@ -129,7 +131,7 @@
 
 .Layout .VPSidebarItem > .item > .link {
   min-width: 0;
-  min-height: 36px;
+  min-height: var(--ms-form-compact-height, 32px);
   padding: 6px 10px;
   border-radius: var(--ms-radius-sm);
 }
@@ -139,7 +141,7 @@
   padding: 0;
   font-size: 14px;
   font-weight: 450;
-  line-height: 1.7;
+  line-height: var(--ms-form-line-height, 20px);
   overflow: visible;
   overflow-wrap: anywhere;
   white-space: normal;
@@ -147,7 +149,7 @@
 }
 
 .Layout .VPSidebarItem > .item > .text {
-  padding: 8px 10px;
+  padding: 6px 10px;
   font-weight: 650;
   color: var(--vp-c-text-1);
 }
@@ -182,9 +184,11 @@
 
 .Layout .VPSidebarItem .caret {
   display: flex;
+  align-items: center;
+  justify-content: center;
   flex-shrink: 0;
-  width: 32px;
-  height: 36px;
+  width: var(--ms-form-compact-height, 32px);
+  height: var(--ms-form-compact-height, 32px);
   margin-right: 0;
   border-radius: var(--ms-radius-sm);
   color: var(--vp-c-text-2);
@@ -215,7 +219,8 @@
   padding: 6px 8px;
   border-radius: var(--ms-radius-sm);
   font-size: 13px;
-  line-height: 1.65;
+  min-height: var(--ms-form-compact-height, 32px);
+  line-height: var(--ms-form-line-height, 20px);
   /* Retain ellipsis and the existing keyboard-accessible full-title tooltip. */
 }
 
@@ -235,11 +240,56 @@
   background: var(--ms-surface);
 }
 
+.Layout .VPLocalNav .container > .menu,
+.Layout .VPLocalNavOutlineDropdown > button {
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: var(--ms-form-height, 44px);
+  padding-block: 12px;
+  line-height: var(--ms-form-line-height, 20px);
+}
+
+.Layout .VPLocalNavOutlineDropdown > button {
+  display: inline-flex;
+}
+
+.Layout .VPLocalNav .container > .menu .menu-icon,
+.Layout .VPLocalNavOutlineDropdown > button .icon {
+  flex-shrink: 0;
+  margin: 0;
+}
+
 .Layout .VPLocalNavOutlineDropdown .items {
+  /* 贴着实际导航栏底边展开；固定 top:40px 会让菜单盖住按钮。 */
+  top: calc(100% + 8px);
   border: 1px solid var(--ms-border);
   border-radius: var(--ms-radius-md);
   background: var(--ms-surface);
   box-shadow: var(--ms-shadow-popover);
+  max-height: calc(var(--vp-vh, 100vh) - 64px);
+}
+
+.Layout .VPLocalNavOutlineDropdown .header {
+  border-bottom: 1px solid var(--ms-border);
+  background: var(--ms-surface);
+}
+
+.Layout .VPLocalNavOutlineDropdown .top-link {
+  display: flex;
+  align-items: center;
+  min-height: var(--ms-form-height, 44px);
+  line-height: var(--ms-form-line-height, 20px);
+}
+
+.Layout .VPLocalNavOutlineDropdown .outline {
+  background: var(--ms-surface);
+}
+
+.Layout .VPLocalNavOutlineDropdown .outline-link {
+  display: flex;
+  align-items: center;
+  min-height: var(--ms-form-height, 44px);
 }
 
 .Layout :is(.VPNav, .VPSidebar, .VPDocAsideOutline, .VPLocalNav) :is(a, button):focus-visible {
@@ -257,14 +307,15 @@
   }
 }
 
-@media (max-width: 959px) {
+@media (max-width: 959px), (pointer: coarse) {
+  .Layout .VPSidebarItem > .item,
   .Layout .VPSidebarItem > .item > .link,
   .Layout .VPSidebarItem .caret {
-    min-height: 44px;
+    min-height: var(--ms-form-height, 44px);
   }
 
   .Layout .VPSidebarItem .caret {
-    width: 44px;
+    width: var(--ms-form-height, 44px);
   }
 }
 
@@ -275,21 +326,34 @@
 }
 
 /* Desktop flyouts: bounded surfaces, wrapping labels, and a clear active row. */
-@media (min-width: 960px) {
+@media (min-width: 768px) {
   .Layout .VPNavBar .VPMenu {
     min-width: 220px;
     max-width: min(360px, calc(100vw - 48px));
     max-height: calc(100dvh - var(--vp-nav-height) - 24px);
-    padding: 10px;
+    /* 原生菜单组会使用 -12px 外边距，保留对应内边距避免内容横向裁切。 */
+    padding: 12px;
     box-shadow: var(--ms-shadow-popover);
     scrollbar-width: thin;
   }
 
   .Layout .VPNavBar .VPMenuLink .link {
-    padding: 8px 10px;
-    line-height: 1.7;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    padding: 8px var(--ms-form-padding, 12px);
+    line-height: var(--ms-form-line-height, 20px);
     white-space: normal;
     overflow-wrap: anywhere;
+  }
+
+  .Layout .VPNavBar .VPMenuLink .link > span {
+    min-width: 0;
+  }
+
+  .Layout .VPNavBar .VPMenuLink .link::after {
+    flex-shrink: 0;
+    margin-inline-start: 0;
   }
 
   .Layout .VPNavBar .VPMenuLink .link.active {
@@ -301,17 +365,23 @@
     color: var(--vp-c-text-2);
     font-size: 12px;
     letter-spacing: 0.03em;
+    line-height: var(--ms-form-line-height, 20px);
+    white-space: normal;
+    overflow-wrap: anywhere;
   }
+}
 
+@media (min-width: 960px) {
   .Layout .VPLocalNavOutlineDropdown .items {
     width: min(380px, calc(100vw - var(--vp-sidebar-width) - 64px));
     border-radius: var(--ms-radius-lg);
     box-shadow: var(--ms-shadow-popover);
+    max-height: calc(100dvh - var(--vp-nav-height) - 64px);
   }
 
-  .Layout .VPLocalNavOutlineDropdown .header {
-    border-bottom: 1px solid var(--ms-border);
-    background: var(--ms-surface);
+  .Layout .VPLocalNav:not(.has-sidebar) .VPLocalNavOutlineDropdown .items {
+    left: 32px;
+    width: min(380px, calc(100vw - 64px));
   }
 
   .Layout .VPLocalNavOutlineDropdown .outline {
@@ -329,7 +399,8 @@
 
 
 /* VitePress local search is teleported to body (not inside Layout). Keep its
-   native result/link classes and event handlers for search highlight and routing. */
+   native result/link classes and event handlers for search highlight and routing.
+   使用 :root 提高优先级，防止异步加载的原生 scoped CSS 覆盖统一的圆角和间距。 */
 :root {
   --vp-local-search-bg: var(--ms-surface);
   --vp-local-search-result-bg: var(--ms-surface);
@@ -340,112 +411,124 @@
   --vp-local-search-highlight-text: #473200;
 }
 
-.VPLocalSearchBox .backdrop {
+:root .VPLocalSearchBox .backdrop {
   background: var(--ms-backdrop);
 }
 
-.VPLocalSearchBox .shell {
+:root .VPLocalSearchBox .shell {
   padding: 16px;
   gap: 12px;
   background: var(--ms-surface);
 }
 
-.VPLocalSearchBox .search-bar {
+:root .VPLocalSearchBox .search-bar {
   min-height: 52px;
   border-color: var(--ms-border-strong);
   border-radius: var(--ms-radius-md);
   background: var(--ms-surface-muted);
 }
 
-.VPLocalSearchBox .search-bar:focus-within {
+:root .VPLocalSearchBox .search-bar:focus-within {
   border-color: var(--vp-c-brand-1);
   box-shadow: 0 0 0 3px var(--ms-brand-outline);
 }
 
-.VPLocalSearchBox .search-input {
+:root .VPLocalSearchBox .search-input {
   min-width: 0;
   font-size: 16px;
   color: var(--vp-c-text-1);
 }
 
-.VPLocalSearchBox .search-input::placeholder {
+:root .VPLocalSearchBox .search-input::placeholder {
   color: var(--vp-c-text-3);
 }
 
-.VPLocalSearchBox .search-actions button {
+:root .VPLocalSearchBox .search-actions button {
   display: grid;
   place-items: center;
-  min-width: 36px;
-  min-height: 36px;
+  flex: none;
+  inline-size: var(--ms-form-compact-height, 32px);
+  block-size: var(--ms-form-compact-height, 32px);
+  padding: 6px;
   border-radius: var(--ms-radius-sm);
 }
 
-.VPLocalSearchBox .search-actions button:not(:disabled):hover {
+:root .VPLocalSearchBox .search-actions button:not(:disabled):hover {
   background: var(--vp-c-brand-soft);
 }
 
-.VPLocalSearchBox .search-actions button:focus-visible,
-.VPLocalSearchBox .result:focus-visible {
+:root .VPLocalSearchBox .search-actions button:focus-visible,
+:root .VPLocalSearchBox .result:focus-visible {
   outline: 2px solid var(--vp-c-brand-1);
   outline-offset: -2px;
 }
 
-.VPLocalSearchBox .results {
+:root .VPLocalSearchBox .results {
   gap: 8px;
   scrollbar-width: thin;
   scrollbar-color: var(--ms-border-strong) transparent;
 }
 
-.VPLocalSearchBox .result {
+:root .VPLocalSearchBox .result {
   border-width: 1px;
   border-radius: var(--ms-radius-md);
   background: var(--ms-surface);
   line-height: 1.55;
 }
 
-.VPLocalSearchBox .result.selected {
+:root .VPLocalSearchBox .result.selected {
   background: var(--ms-surface-subtle);
   border-color: var(--vp-c-brand-1);
 }
 
-.VPLocalSearchBox .result > div {
+:root .VPLocalSearchBox .result > div {
   margin: 12px;
 }
 
-.VPLocalSearchBox .titles {
+:root .VPLocalSearchBox .titles {
   gap: 5px;
   color: var(--vp-c-text-2);
   font-size: var(--ms-font-caption);
 }
 
-.VPLocalSearchBox .title.main {
+:root .VPLocalSearchBox .title.main {
   color: var(--vp-c-text-1);
   font-size: 14px;
   font-weight: 650;
 }
 
-.VPLocalSearchBox .title .text {
+:root .VPLocalSearchBox .title .text {
+  min-width: 0;
   overflow-wrap: anywhere;
 }
 
-.VPLocalSearchBox .excerpt {
+:root .VPLocalSearchBox .title {
+  min-width: 0;
+  max-width: 100%;
+}
+
+:root .VPLocalSearchBox .title :is(.title-icon, svg) {
+  flex-shrink: 0;
+}
+
+:root .VPLocalSearchBox .excerpt {
   opacity: 1;
   color: var(--vp-c-text-2);
   margin-top: 8px;
 }
 
-.VPLocalSearchBox .excerpt :is(p, li) {
+:root .VPLocalSearchBox .excerpt :is(p, li) {
   line-height: 1.65 !important;
 }
 
-.VPLocalSearchBox .search-keyboard-shortcuts {
+:root .VPLocalSearchBox .search-keyboard-shortcuts {
   padding-top: 12px;
   border-top: 1px solid var(--ms-border);
   opacity: 1;
   color: var(--vp-c-text-2);
 }
 
-.VPLocalSearchBox .search-keyboard-shortcuts kbd {
+:root .VPLocalSearchBox .search-keyboard-shortcuts kbd {
   padding: 4px 6px;
   border: 1px solid var(--ms-border);
   border-radius: var(--ms-radius-sm);
@@ -453,7 +536,7 @@
   box-shadow: none;
 }
 
-.VPLocalSearchBox .no-results {
+:root .VPLocalSearchBox .no-results {
   padding: 32px 16px;
   border: 1px dashed var(--ms-border-strong);
   border-radius: var(--ms-radius-md);
@@ -462,7 +545,7 @@
 }
 
 @media (min-width: 768px) {
-  .VPLocalSearchBox .shell {
+  :root .VPLocalSearchBox .shell {
     width: min(740px, calc(100vw - 64px));
     max-height: min(calc(100dvh - 128px), 780px);
     border: 1px solid var(--ms-border);
@@ -472,20 +555,20 @@
 }
 
 @media (max-width: 767px) {
-  .VPLocalSearchBox .shell {
+  :root .VPLocalSearchBox .shell {
     height: 100vh;
     height: 100dvh;
     padding: max(12px, env(safe-area-inset-top)) 12px max(12px, env(safe-area-inset-bottom));
   }
 
-  .VPLocalSearchBox .search-actions button {
-    min-width: 44px;
-    min-height: 44px;
+  :root .VPLocalSearchBox .search-actions button {
+    inline-size: var(--ms-form-height, 44px);
+    block-size: var(--ms-form-height, 44px);
   }
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .VPLocalSearchBox .backdrop {
+  :root .VPLocalSearchBox .backdrop {
     transition: none;
   }
 }

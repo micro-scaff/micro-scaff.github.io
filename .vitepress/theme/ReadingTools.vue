@@ -328,7 +328,7 @@ onBeforeUnmount(() => {
       </span>
     </div>
     <div class="ms-reading-actions">
-      <button type="button" class="ms-reading-button" :aria-pressed="bookmarked" :disabled="!hydrated" @click="toggleBookmark">
+      <button type="button" class="ms-reading-button ms-reading-bookmark" :aria-pressed="bookmarked" :disabled="!hydrated" @click="toggleBookmark">
         <UiIcon :name="bookmarked ? 'check' : 'bookmark'" :size="16" />
         {{ bookmarked ? "已收藏" : "收藏" }}
       </button>
@@ -336,7 +336,7 @@ onBeforeUnmount(() => {
         <UiIcon name="link" :size="16" />
         分享
       </button>
-      <button type="button" ref="focusButton" class="ms-reading-button" :aria-pressed="focusMode" @click="toggleFocus">
+      <button type="button" ref="focusButton" class="ms-reading-button ms-reading-focus-toggle" :aria-pressed="focusMode" @click="toggleFocus">
         <UiIcon name="focus" :size="16" />
         {{ focusMode ? "退出专注" : "专注" }}
       </button>

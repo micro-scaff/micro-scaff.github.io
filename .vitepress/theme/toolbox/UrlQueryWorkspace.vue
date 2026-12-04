@@ -157,8 +157,9 @@ function reuseGenerated() {
         <span v-if="repeatKeys.size" class="url-repeat-summary">包含 {{ repeatKeys.size }} 个重复键，保留顺序</span>
       </div>
       <div class="url-param-table">
-        <div class="url-param-header" aria-hidden="true"><span>参数名（Key）</span><span>参数值（Value）</span><span>操作</span></div>
+        <!-- 表头与参数行共用一个滚动区域，避免滚动条出现后列宽错位。 -->
         <div ref="rowList" class="url-param-rows">
+          <div class="url-param-header" aria-hidden="true"><span>参数名（Key）</span><span>参数值（Value）</span><span>操作</span></div>
           <div v-for="(param, index) in draft.params" :key="param.id" class="url-param-row">
             <label class="url-param-field">
               <span class="url-mobile-label">参数名</span>
@@ -197,24 +198,24 @@ function reuseGenerated() {
 </template>
 
 <style scoped>
-.url-query-workspace { display: flex; flex-direction: column; gap: 22px; min-width: 0; }
-.url-source-field, .url-result { display: flex; flex-direction: column; gap: 9px; min-width: 0; }
-.url-field-heading { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 8px; min-height: 34px; }
+.url-query-workspace { display: flex; flex-direction: column; gap: 24px; min-width: 0; }
+.url-source-field, .url-result { display: flex; flex-direction: column; gap: 8px; min-width: 0; }
+.url-field-heading { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 8px; min-height: var(--ms-form-compact-height, 32px); }
 .url-field-heading > label, .url-labeled-field > span { color: var(--vp-c-text-1); font-size: 14px; font-weight: 650; }
 .url-field-heading > span { color: var(--vp-c-text-2); font-size: 12px; font-variant-numeric: tabular-nums; }
 .url-field-heading > .url-over-limit { color: var(--vp-c-danger-1); }
-.url-input { box-sizing: border-box; width: 100%; min-width: 0; min-height: 44px; padding: 10px 12px; border: 1px solid var(--tool-border); border-radius: 8px; background: var(--tool-surface); color: var(--vp-c-text-1); font: 13px/1.65 var(--vp-font-family-mono); }
+.url-input { box-sizing: border-box; width: 100%; min-width: 0; min-height: var(--ms-form-height, 44px); padding: 8px var(--ms-form-padding, 12px); border: 1px solid var(--tool-border); border-radius: var(--ms-form-radius, 8px); background: var(--tool-surface); color: var(--vp-c-text-1); font: 14px/var(--ms-form-line-height, 20px) var(--vp-font-family-mono); }
 .url-input::placeholder { color: var(--vp-c-text-2); opacity: .8; }
 .url-input[aria-invalid='true'] { border-color: var(--vp-c-danger-1); }
-.url-source, .url-output { min-height: 90px; resize: vertical; overflow: auto; overflow-wrap: anywhere; }
+.url-source, .url-output { min-height: 90px; padding: 12px; line-height: 1.65; resize: vertical; overflow: auto; overflow-wrap: anywhere; }
 .url-actions { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; }
 .url-spacer { flex: 1; }
-.url-btn { display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-height: 40px; padding: 8px 14px; border: 1px solid var(--tool-border); border-radius: 8px; background: var(--tool-surface); color: var(--vp-c-text-1); font-size: 13px; font-weight: 600; cursor: pointer; transition: color 150ms, background-color 150ms, border-color 150ms; white-space: nowrap; }
+.url-btn { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: var(--ms-form-height, 44px); padding: 8px 14px; border: 1px solid var(--tool-border); border-radius: var(--ms-form-radius, 8px); background: var(--tool-surface); color: var(--vp-c-text-1); font-size: 13px; line-height: var(--ms-form-line-height, 20px); font-weight: 600; cursor: pointer; transition: color 150ms, background-color 150ms, border-color 150ms; white-space: nowrap; }
 .url-btn:hover:not(:disabled) { color: var(--vp-c-brand-1); background: var(--vp-c-brand-soft); border-color: var(--vp-c-brand-1); }
 .url-btn.primary { color: var(--vp-button-brand-text); background: var(--vp-button-brand-bg); border-color: transparent; }
 .url-btn.primary:hover:not(:disabled) { color: var(--vp-button-brand-hover-text); background: var(--vp-button-brand-hover-bg); border-color: transparent; }
 .url-btn.ghost { color: var(--vp-c-text-2); background: transparent; border-color: transparent; }
-.url-btn.small { min-height: 34px; padding: 5px 10px; font-size: 12px; }
+.url-btn.small { min-height: var(--ms-form-compact-height, 32px); padding: 5px 10px; font-size: 12px; }
 .url-btn:disabled { opacity: .5; cursor: not-allowed; }
 .url-query-workspace :is(button, input, textarea):focus-visible { outline: 2px solid var(--vp-c-brand-1); outline-offset: 2px; }
 .url-hint, .url-feedback { font-size: 13px; line-height: 1.65; color: var(--vp-c-text-2); overflow-wrap: anywhere; }
@@ -226,41 +227,40 @@ function reuseGenerated() {
 .url-builder-heading p { margin-top: 4px; font-size: 13px; line-height: 1.6; color: var(--vp-c-text-2); }
 .url-btn.url-add { color: var(--vp-c-brand-1); }
 .url-path-grid { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 1fr); gap: 12px; min-width: 0; }
-.url-labeled-field { display: grid; gap: 6px; min-width: 0; }
-.url-check { display: inline-flex; align-items: center; gap: 8px; min-height: 32px; cursor: pointer; font-size: 13px; color: var(--vp-c-text-2); }
+.url-labeled-field { display: grid; gap: 8px; min-width: 0; }
+.url-check { display: inline-flex; align-items: center; gap: 8px; min-height: var(--ms-form-compact-height, 32px); cursor: pointer; font-size: 13px; color: var(--vp-c-text-2); }
 .url-check input { width: 16px; height: 16px; flex: none; appearance: auto; accent-color: var(--vp-c-brand-1); }
 .url-param-summary { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 6px 12px; color: var(--vp-c-text-2); font-size: 13px; }
 .url-param-summary strong { color: var(--vp-c-text-1); font-variant-numeric: tabular-nums; }
 .url-repeat-summary { color: var(--vp-c-brand-1); font-size: 12px; }
 .url-param-table { border: 1px solid var(--tool-border); border-radius: 10px; overflow: hidden; background: var(--tool-surface); min-width: 0; }
-.url-param-header, .url-param-row { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.45fr) 44px; align-items: center; gap: 12px; padding: 10px 12px; }
-.url-param-header { background: var(--tool-muted); border-bottom: 1px solid var(--tool-border); color: var(--vp-c-text-2); font-size: 12px; font-weight: 650; }
+.url-param-header, .url-param-row { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.45fr) var(--ms-form-height, 44px); align-items: center; gap: 12px; padding: 10px 12px; }
+.url-param-header { position: sticky; top: 0; z-index: 1; background: var(--tool-muted); border-bottom: 1px solid var(--tool-border); color: var(--vp-c-text-2); font-size: 12px; line-height: var(--ms-form-line-height, 20px); font-weight: 650; }
 .url-param-header > span:last-child { text-align: center; }
-.url-param-rows { max-height: 430px; overflow-y: auto; scrollbar-width: thin; }
+.url-param-rows { max-height: 470px; overflow-y: auto; scrollbar-width: thin; scroll-padding-block: 48px 8px; }
 .url-param-row + .url-param-row { border-top: 1px solid var(--tool-border); }
 .url-param-field { min-width: 0; }
-.url-param-row .url-input { min-height: 40px; }
 .url-mobile-label { display: none; }
-.url-delete { display: grid; place-items: center; align-self: center; width: 44px; height: 40px; border-radius: 8px; color: var(--vp-c-text-2); cursor: pointer; }
+.url-delete { display: grid; place-items: center; align-self: center; width: var(--ms-form-height, 44px); height: var(--ms-form-height, 44px); border-radius: var(--ms-form-radius, 8px); color: var(--vp-c-text-2); cursor: pointer; }
 .url-delete:hover { color: var(--vp-c-danger-1); background: var(--vp-c-danger-soft); }
 .url-empty { display: grid; justify-items: center; gap: 7px; padding: 25px 12px; text-align: center; font-size: 13px; line-height: 1.6; color: var(--vp-c-text-2); }
 .url-empty svg { color: var(--vp-c-brand-1); }
 .url-empty strong { color: var(--vp-c-text-1); font-size: 14px; }
 .url-output { background: var(--tool-muted); }
-.url-result-actions { display: flex; gap: 8px; align-items: center; }
+.url-result-actions { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
 @media (max-width: 640px) {
   .url-query-workspace { gap: 18px; }
   .url-builder { padding: 12px; gap: 12px; }
   .url-path-grid { grid-template-columns: minmax(0, 1fr); }
   .url-input { font-size: 16px; }
   .url-param-header { display: none; }
-  .url-param-row { grid-template-columns: minmax(0, 1fr) 44px; gap: 8px; padding: 10px; }
+  .url-param-row { grid-template-columns: minmax(0, 1fr) var(--ms-form-height, 44px); gap: 8px; padding: 10px; }
   .url-param-field { display: grid; gap: 5px; grid-column: 1; }
   .url-mobile-label { display: block; font-size: 12px; color: var(--vp-c-text-2); }
   .url-delete { grid-column: 2; grid-row: 1 / span 2; }
   .url-spacer { display: none; }
-  .url-param-rows { max-height: 500px; }
+  .url-param-rows { max-height: 500px; scroll-padding-block: 8px; }
 }
-@media (pointer: coarse) { .url-btn, .url-btn.small, .url-delete, .url-param-row .url-input, .url-check { min-height: 44px; } }
+@media (max-width: 640px), (pointer: coarse) { .url-btn.small, .url-check { min-height: var(--ms-form-height, 44px); } }
 @media (prefers-reduced-motion: reduce) { .url-btn { transition: none; } }
 </style>

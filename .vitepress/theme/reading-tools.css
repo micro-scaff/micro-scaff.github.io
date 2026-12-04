@@ -32,12 +32,14 @@
   background: var(--vp-c-brand-soft);
   color: var(--vp-c-brand-1);
   font-weight: 600;
+  max-width: 100%;
+  overflow-wrap: anywhere;
 }
 
 .ms-reading-detail {
   display: inline-flex;
   align-items: center;
-  gap: 5px;
+  gap: 6px;
   font-variant-numeric: tabular-nums;
 }
 
@@ -52,18 +54,27 @@
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  gap: 6px;
-  min-height: 36px;
-  padding: 6px 10px;
+  gap: 8px;
+  min-height: var(--ms-form-height, 44px);
+  padding: 8px var(--ms-form-padding, 12px);
   border: 1px solid var(--ms-border, var(--vp-c-divider));
-  border-radius: 8px;
+  border-radius: var(--ms-form-radius, 8px);
   color: var(--vp-c-text-1);
   background: var(--ms-surface, var(--vp-c-bg));
   font-size: 13px;
   font-weight: 500;
-  line-height: 1.5;
+  line-height: var(--ms-form-line-height, 20px);
   cursor: pointer;
   transition: background-color 160ms ease, color 160ms ease, border-color 160ms ease;
+}
+
+/* 为状态文案预留宽度，收藏和专注切换时不会挤动同排控件。 */
+.ms-reading-bookmark {
+  min-inline-size: 92px;
+}
+
+.ms-reading-focus-toggle {
+  min-inline-size: 104px;
 }
 
 .ms-reading-button[aria-pressed="true"],
@@ -76,7 +87,7 @@
 
 .ms-reading-button:disabled {
   cursor: not-allowed;
-  opacity: 0.6;
+  opacity: 0.5;
 }
 
 @media (hover: hover) {
@@ -121,15 +132,14 @@
   min-width: 0;
   max-width: 100%;
   width: 100%;
-  min-height: 36px;
-  padding: 6px 30px 6px 10px;
+  min-height: var(--ms-form-height, 44px);
   border: 1px solid var(--ms-border, var(--vp-c-divider));
-  border-radius: 8px;
+  border-radius: var(--ms-form-radius, 8px);
   background-color: var(--ms-surface, var(--vp-c-bg));
   color: var(--vp-c-text-1);
   font: inherit;
+  line-height: var(--ms-form-line-height, 20px);
   cursor: pointer;
-  appearance: auto;
 }
 
 .ms-reading-preferences {
@@ -147,11 +157,13 @@
 
 .ms-reading-choices {
   display: flex;
-  gap: 4px;
+  flex-wrap: wrap;
+  min-width: 0;
+  gap: 8px;
 }
 
 .ms-reading-choices button {
-  min-width: 36px;
+  min-width: var(--ms-form-height, 44px);
 }
 
 .ms-reading-progress {
@@ -188,7 +200,7 @@
   border: 1px solid var(--ms-border, var(--vp-c-divider));
   border-radius: 10px;
   background: var(--ms-surface, var(--vp-c-bg));
-  box-shadow: 0 6px 20px rgb(15 23 42 / 12%);
+  box-shadow: var(--ms-shadow-popover);
 }
 
 .ms-reading-floating-exit {
@@ -196,8 +208,8 @@
   z-index: calc(var(--vp-z-index-nav, 30) - 1);
   right: max(16px, env(safe-area-inset-right, 0px));
   bottom: calc(16px + env(safe-area-inset-bottom, 0px));
-  min-height: 44px;
-  box-shadow: 0 6px 20px rgb(15 23 42 / 12%);
+  min-height: var(--ms-form-height, 44px);
+  box-shadow: var(--ms-shadow-popover);
 }
 
 /* 阅读偏好只在注册文档上启用，离开该文档自动恢复。 */
@@ -261,10 +273,8 @@ html[data-ms-reading-focus] .Layout .VPDoc .content-container {
 }
 
 @media (max-width: 767px), (pointer: coarse) {
-  .ms-reading-button,
-  .ms-reading-choices button,
   .ms-reading-select-label select {
-    min-height: 44px;
+    font-size: 16px;
   }
   .ms-reading-actions,
   .ms-reading-choices {
@@ -278,10 +288,13 @@ html[data-ms-reading-focus] .Layout .VPDoc .content-container {
     margin-bottom: 20px;
   }
   .ms-reading-actions {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
     width: 100%;
   }
   .ms-reading-actions .ms-reading-button {
-    flex: 1 1 auto;
+    min-inline-size: 0;
+    padding-inline: 8px;
   }
   .ms-reading-panel {
     align-items: stretch;
@@ -289,9 +302,22 @@ html[data-ms-reading-focus] .Layout .VPDoc .content-container {
   .ms-reading-select-label {
     flex-basis: 100%;
   }
+  .ms-reading-panel:not(.ms-reading-preferences) > .ms-reading-button {
+    flex: 1 0 100%;
+  }
   .ms-reading-preferences {
     align-items: flex-start;
     flex-direction: column;
+  }
+  /* 短时反馈避开右下角的退出专注按钮，避免两个浮层互相遮挡。 */
+  .ms-reading-status.has-feedback:has(+ .ms-reading-floating-exit) {
+    bottom: calc(var(--ms-form-height, 44px) + 32px + env(safe-area-inset-bottom, 0px));
+  }
+}
+
+@media (min-width: 480px) and (max-width: 639px) {
+  .ms-reading-actions {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
   }
 }
 

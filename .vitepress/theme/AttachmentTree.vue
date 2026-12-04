@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import type { AttachmentFile, AttachmentNode } from "./attachment-tree";
+import UiIcon from "./UiIcon.vue";
 
 defineProps<{ nodes: AttachmentNode[]; selected?: string }>();
 const emit = defineEmits<{ select: [file: AttachmentFile] }>();
@@ -12,9 +13,13 @@ const filename = (path: string) => path.split("/").pop();
   <ul class="attachment-tree">
     <li v-for="node in nodes" :key="node.path">
       <details v-if="node.kind === 'directory'" open>
-        <summary :title="node.path">{{ filename(node.path) }}/</summary>
+        <summary :title="node.path">
+          <svg class="attachment-tree__chevron" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 18 6-6-6-6" /></svg>
+          <span>{{ filename(node.path) }}/</span>
+        </summary>
         <!-- 递归渲染子目录，将最内层的选择事件逐级传回预览组件。 -->
-        <AttachmentTree :nodes="node.children" :selected="selected" @select="emit('select', $event)" />
+        <AttachmentTree v-if="node.children.length" :nodes="node.children" :selected="selected" @select="emit('select', $event)" />
+        <p v-else class="attachment-tree__empty">空目录</p>
       </details>
       <button
         v-else
@@ -23,7 +28,10 @@ const filename = (path: string) => path.split("/").pop();
         :aria-current="selected === node.path ? 'true' : undefined"
         :title="node.path"
         @click="emit('select', node)"
-      >{{ filename(node.path) }}</button>
+      >
+        <UiIcon name="file" :size="16" />
+        <span>{{ filename(node.path) }}</span>
+      </button>
     </li>
   </ul>
 </template>
@@ -40,16 +48,25 @@ const filename = (path: string) => path.split("/").pop();
   border-left: 1px solid var(--ms-border);
 }
 .attachment-tree summary, .attachment-tree button {
+  display: flex;
+  align-items: center;
+  gap: 8px;
   width: 100%;
-  min-height: 36px;
-  padding: 7px 10px;
-  border-radius: var(--ms-radius-sm);
+  min-width: 0;
+  min-height: var(--ms-form-compact-height, 32px);
+  padding: 6px 8px;
+  border-radius: var(--ms-form-radius, 8px);
   text-align: left;
   font-size: 13px;
-  line-height: 1.5;
+  line-height: var(--ms-form-line-height, 20px);
   cursor: pointer;
-  overflow-wrap: anywhere;
 }
+.attachment-tree summary { list-style: none; }
+.attachment-tree summary::-webkit-details-marker { display: none; }
+.attachment-tree :is(summary, button) svg { flex: none; color: var(--vp-c-text-2); }
+.attachment-tree :is(summary, button) span { min-width: 0; overflow-wrap: anywhere; }
+.attachment-tree details[open] > summary .attachment-tree__chevron { transform: rotate(90deg); }
+.attachment-tree__empty { margin: 2px 0 6px 32px; font-size: 12px; color: var(--vp-c-text-2); overflow-wrap: anywhere; }
 .attachment-tree summary:hover, .attachment-tree button:hover {
   background: var(--vp-c-brand-soft);
 }
@@ -58,6 +75,7 @@ const filename = (path: string) => path.split("/").pop();
   color: var(--vp-c-brand-1);
   font-weight: 600;
 }
+.attachment-tree button.is-selected svg { color: currentColor; }
 .attachment-tree button:focus-visible, .attachment-tree summary:focus-visible {
   outline: 2px solid var(--vp-c-brand-1);
   outline-offset: -2px;
@@ -65,7 +83,7 @@ const filename = (path: string) => path.split("/").pop();
 /* 触屏使用更大的点击区域，长文件名允许折行。 */
 @media (max-width: 640px) {
   .attachment-tree summary, .attachment-tree button {
-    min-height: 44px;
+    min-height: var(--ms-form-height, 44px);
     padding: 10px 8px;
     font-size: 14px;
   }

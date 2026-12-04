@@ -356,15 +356,13 @@ onBeforeUnmount(() => {
       <div v-if="!ready || !working" class="md-loading" role="status">正在读取本地文件…</div>
       <template v-else>
         <div class="md-file-toolbar">
-          <div class="md-name-field">
-            <label for="md-file-name">文件名</label>
-            <input id="md-file-name" ref="nameInput" v-model="working.name" type="text" :maxlength="MAX_DRAFT_NAME_LENGTH" placeholder="未命名（可自定义）" autocomplete="off" />
-            <span class="md-filename-preview" :title="'导出文件名：' + filename">导出文件名：{{ filename }}</span>
-          </div>
+          <label for="md-file-name">文件名</label>
+          <input id="md-file-name" ref="nameInput" v-model="working.name" type="text" :maxlength="MAX_DRAFT_NAME_LENGTH" placeholder="未命名（可自定义）" autocomplete="off" aria-describedby="md-filename-preview" />
           <div class="md-save-status" :class="{ 'is-error': saveError, 'is-saved': !dirty && storedDraft && !saveError }" role="status">
             <UiIcon :name="!dirty && storedDraft && !saveError ? 'check' : 'clock'" :size="16"/>
             <span>{{ saveLabel }}</span>
           </div>
+          <span id="md-filename-preview" class="md-filename-preview" :title="'导出文件名：' + filename">导出文件名：{{ filename }}</span>
         </div>
         <div v-if="confirmation" class="md-confirmation" role="group" aria-label="确认操作">
           <p>{{ confirmationText }}</p>
@@ -436,14 +434,14 @@ onBeforeUnmount(() => {
   gap: 8px;
   padding: 12px;
 }
-.md-history-heading { display: flex; align-items: center; gap: 6px; flex: 1; min-width: 0; }
+.md-history-heading { display: flex; align-items: center; gap: 6px; flex: 1 0 auto; min-width: 0; }
 .md-history-heading > svg { flex: none; color: var(--vp-c-brand-1); }
 .md-history-heading h3 { font-size: 14px; font-weight: 650; white-space: nowrap; }
 .md-history-count { font-size: 12px; font-weight: 600; color: var(--vp-c-text-2); font-variant-numeric: tabular-nums; }
 .md-history-content { padding: 0 8px 12px; }
-.md-history-search { display: flex; align-items: center; gap: 8px; margin: 0 4px 10px; padding: 0 10px; border: 1px solid var(--tool-border); border-radius: 8px; background: var(--tool-surface); color: var(--vp-c-text-2); }
+.md-history-search { display: flex; align-items: center; gap: 8px; min-height: var(--ms-form-height, 44px); box-sizing: border-box; margin: 0 4px 10px; padding: 0 var(--ms-form-padding, 12px); border: 1px solid var(--tool-border); border-radius: var(--ms-form-radius, 8px); background: var(--tool-surface); color: var(--vp-c-text-2); }
 .md-history-search > svg { flex: none; }
-.md-history-search input { width: 100%; min-width: 0; min-height: 40px; color: var(--vp-c-text-1); font-size: 13px; }
+.md-history-search input { width: 100%; min-width: 0; min-height: calc(var(--ms-form-height, 44px) - 2px); color: var(--vp-c-text-1); font-size: 14px; line-height: var(--ms-form-line-height, 20px); }
 .md-history-search:focus-within { border-color: var(--vp-c-brand-1); box-shadow: 0 0 0 2px var(--vp-c-brand-soft); }
 .md-history-search input:focus { outline: none; }
 .md-history-list { display: grid; gap: 4px; max-height: 430px; overflow-y: auto; margin: 0; padding: 0; list-style: none; scrollbar-width: thin; overflow-anchor: none; }
@@ -457,39 +455,79 @@ onBeforeUnmount(() => {
 .md-file-name { color: var(--vp-c-text-1); font-size: 13px; line-height: 1.5; overflow-wrap: anywhere; font-weight: 550; }
 .md-history-item.is-current .md-file-name { color: var(--vp-c-brand-1); }
 .md-file-time { font-size: 12px; line-height: 1.4; font-variant-numeric: tabular-nums; color: var(--vp-c-text-2); }
-.md-delete { flex: none; width: 36px; height: 40px; display: grid; place-items: center; cursor: pointer; color: var(--vp-c-text-2); border-radius: 8px; }
+.md-delete { flex: none; width: var(--ms-form-height, 44px); min-height: var(--ms-form-height, 44px); display: grid; place-items: center; cursor: pointer; color: var(--vp-c-text-2); border-radius: var(--ms-form-radius, 8px); }
 .md-delete:hover { color: var(--vp-c-danger-1); background: var(--vp-c-danger-soft); }
 .md-history-empty { display: grid; justify-items: center; gap: 6px; padding: 22px 12px; text-align: center; color: var(--vp-c-text-2); font-size: 12px; line-height: 1.6; }
 .md-history-empty > svg { color: var(--vp-c-brand-1); margin-bottom: 4px; }
 .md-history-empty p { font-size: 13px; font-weight: 600; color: var(--vp-c-text-1); }
 .md-history-note { padding: 10px 4px 0; font-size: 12px; color: var(--vp-c-text-2); line-height: 1.6; }
 .md-workspace-main { display: grid; gap: 16px; min-width: 0; }
-.md-file-toolbar { display: flex; align-items: flex-start; gap: 12px; justify-content: space-between; flex-wrap: wrap; }
-.md-name-field { display: grid; gap: 6px; flex: 1 1 260px; min-width: 0; max-width: 100%; }
-.md-name-field label, .md-field-heading label, .md-field-label { font-size: 14px; font-weight: 650; color: var(--vp-c-text-1); }
-.md-name-field input { min-height: 44px; padding: 9px 12px; width: 100%; min-width: 0; font-size: 14px; color: var(--vp-c-text-1); border: 1px solid var(--tool-border); background: var(--tool-surface); border-radius: 8px; }
-.md-filename-preview { min-width: 0; font-size: 12px; line-height: 1.5; color: var(--vp-c-text-2); overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
-.md-save-status { display: inline-flex; flex: none; align-items: center; gap: 6px; color: var(--vp-c-text-2); border: 1px solid var(--tool-border); background: var(--tool-muted); border-radius: 8px; padding: 7px 10px; font-size: 12px; line-height: 1.6; margin-top: 24px; }
+/* 文件名和暂存状态共享同一网格行，标签与导出提示各占独立行，不依赖固定 margin 对齐。 */
+.md-file-toolbar {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(180px, max-content);
+  grid-template-areas: "label label" "name status" "preview preview";
+  gap: 6px 12px;
+  align-items: stretch;
+  min-width: 0;
+}
+.md-file-toolbar > label { grid-area: label; }
+.md-file-toolbar > label, .md-field-heading label, .md-field-label { font-size: 14px; font-weight: 650; color: var(--vp-c-text-1); line-height: var(--ms-form-line-height, 20px); }
+.md-file-toolbar > input {
+  grid-area: name;
+  box-sizing: border-box;
+  min-height: var(--ms-form-height, 44px);
+  padding: 8px var(--ms-form-padding, 12px);
+  width: 100%;
+  min-width: 0;
+  font-size: 14px;
+  line-height: var(--ms-form-line-height, 20px);
+  color: var(--vp-c-text-1);
+  border: 1px solid var(--tool-border);
+  background: var(--tool-surface);
+  border-radius: var(--ms-form-radius, 8px);
+}
+.md-filename-preview { grid-area: preview; min-width: 0; font-size: 12px; line-height: 1.5; color: var(--vp-c-text-2); overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.md-save-status {
+  grid-area: status;
+  display: flex;
+  box-sizing: border-box;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: var(--ms-form-height, 44px);
+  min-width: 0;
+  color: var(--vp-c-text-2);
+  border: 1px solid var(--tool-border);
+  background: var(--tool-muted);
+  border-radius: var(--ms-form-radius, 8px);
+  padding: 8px var(--ms-form-padding, 12px);
+  font-size: 13px;
+  line-height: var(--ms-form-line-height, 20px);
+  font-variant-numeric: tabular-nums;
+  text-align: center;
+}
 .md-save-status > svg { flex: none; }
 .md-save-status.is-saved { color: var(--vp-c-brand-1); }
 .md-save-status.is-error { color: var(--vp-c-danger-1); background: var(--vp-c-danger-soft); border-color: transparent; }
 .md-editor-grid { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 12px; align-items: start; }
 .md-editor-field { display: grid; gap: 8px; min-width: 0; }
-.md-field-heading { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; min-height: 28px; }
+.md-field-heading { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; min-height: var(--ms-form-compact-height, 32px); line-height: var(--ms-form-line-height, 20px); }
 .md-field-heading > span:not(.md-field-label) { font-size: 12px; color: var(--vp-c-text-2); font-variant-numeric: tabular-nums; }
-.md-field-heading > .md-live { color: var(--vp-c-brand-1); }
-.markdown-editor, .toolbox-markdown-preview { box-sizing: border-box; min-width: 0; width: 100%; min-height: 420px; height: 420px; overflow: auto; border: 1px solid var(--tool-border); border-radius: 8px; color: var(--vp-c-text-1); }
+.md-field-heading > span.md-live { color: var(--vp-c-brand-1); }
+.markdown-editor, .toolbox-markdown-preview { box-sizing: border-box; min-width: 0; width: 100%; min-height: 420px; height: 420px; overflow: auto; border: 1px solid var(--tool-border); border-radius: var(--ms-form-radius, 8px); color: var(--vp-c-text-1); }
 .markdown-editor { display: block; resize: vertical; background: var(--tool-surface); padding: 14px; font-family: var(--vp-font-family-mono); font-size: 14px; line-height: 1.75; }
-.toolbox-markdown-preview { background: var(--tool-muted); padding: 16px; }
+.toolbox-markdown-preview { background: var(--tool-muted); padding: 14px; }
 .md-preview-empty { padding: 8px; text-align: center; color: var(--vp-c-text-2); font-size: 13px; line-height: 1.7; }
 .md-controls { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; }
 .md-spacer { flex: 1; }
-.md-btn { display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-height: 44px; padding: 8px 12px; border: 1px solid var(--tool-border); border-radius: 8px; white-space: nowrap; font-size: 13px; font-weight: 600; color: var(--vp-c-text-1); background: var(--tool-surface); cursor: pointer; transition: color 150ms, background-color 150ms, border-color 150ms; }
+.md-btn { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: var(--ms-form-height, 44px); padding: 8px var(--ms-form-padding, 12px); border: 1px solid var(--tool-border); border-radius: var(--ms-form-radius, 8px); white-space: nowrap; font-size: 13px; line-height: var(--ms-form-line-height, 20px); font-weight: 600; color: var(--vp-c-text-1); background: var(--tool-surface); cursor: pointer; transition: color 150ms, background-color 150ms, border-color 150ms; }
+.md-btn > svg { flex: none; }
 .md-btn:hover:not(:disabled) { border-color: var(--vp-c-brand-1); color: var(--vp-c-brand-1); background: var(--vp-c-brand-soft); }
 .md-btn:disabled { opacity: .5; cursor: not-allowed; }
 .md-btn-primary { color: var(--vp-button-brand-text); background: var(--vp-button-brand-bg); border-color: transparent; }
 .md-btn-primary:hover:not(:disabled) { background: var(--vp-button-brand-hover-bg); color: var(--vp-button-brand-hover-text); border-color: transparent; }
-.md-btn-new { min-height: 40px; padding: 6px 8px; color: var(--vp-c-brand-1); }
+.md-btn-new { padding-inline: 8px; color: var(--vp-c-brand-1); }
 .md-btn-ghost { color: var(--vp-c-text-2); border-color: transparent; background: transparent; }
 .md-btn-toggle { display: none; }
 .md-btn-danger { color: var(--vp-c-danger-1); border-color: var(--vp-c-danger-1); }
@@ -554,18 +592,17 @@ onBeforeUnmount(() => {
 }
 @media (max-width: 640px) {
   .md-editor-grid { grid-template-columns: minmax(0, 1fr); }
-  .md-file-toolbar { gap: 8px; }
-  .md-save-status { margin-top: 0; }
+  .md-file-toolbar { grid-template-columns: minmax(0, 1fr); grid-template-areas: "label" "name" "status" "preview"; gap: 8px; }
+  .md-save-status { justify-self: start; max-width: 100%; }
   .markdown-editor, .toolbox-markdown-preview { min-height: 315px; height: 315px; }
   .markdown-workspace.is-fullscreen .md-editor-grid { flex: none; }
   .markdown-workspace.is-fullscreen :is(.markdown-editor, .toolbox-markdown-preview) { flex: none; min-height: 315px; height: clamp(315px, 48dvh, 500px); }
-  .md-name-field input, .markdown-editor, .md-history-search input { font-size: 16px; }
-  .md-history-search input { min-height: 44px; }
-  .md-btn-new, .md-delete { min-height: 44px; min-width: 44px; }
+  .md-file-toolbar > input, .markdown-editor, .md-history-search input { font-size: 16px; }
+  .md-btn-new, .md-delete { min-width: var(--ms-form-height, 44px); }
   .md-spacer { display: none; }
 }
 @media (pointer: coarse) {
-  .md-btn-new, .md-delete { min-height: 44px; min-width: 44px; }
+  .md-btn-new, .md-delete { min-width: var(--ms-form-height, 44px); }
 }
 @media (prefers-reduced-motion: reduce) {
   .md-history-item, .md-btn { transition: none; }

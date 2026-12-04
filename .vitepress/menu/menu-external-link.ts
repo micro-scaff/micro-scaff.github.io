@@ -21,7 +21,8 @@ const externalLinkItems = [
  */
 export default function menuExternalLink(): DefaultTheme.NavItemWithChildren {
   return {
-    text: '<span class="external-link-menu-label vp-external-link-icon">外部链接</span>',
+    // 折叠菜单和桌面菜单共用纯文本标题，避免窄屏更多菜单展示 HTML 标签。
+    text: "外部链接",
     items: externalLinkItems.map(item => ({
       text: item.text,
       link: item.link,

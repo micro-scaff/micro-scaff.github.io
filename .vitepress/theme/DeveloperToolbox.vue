@@ -362,7 +362,7 @@ function chooseCommonSubtool(id: 'ip' | 'dns' | 'text') {
             </svg>
             {{ fullscreen ? '退出全屏' : '全屏' }}
           </button>
-          <span v-if="active !== 'common'" class="toolbox-local"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg>本地处理</span>
+          <span v-if="active !== 'common' || commonSubtool === 'text'" class="toolbox-local"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg>本地处理</span>
           <span v-else class="toolbox-local"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3a15 15 0 0 1 0 18 15 15 0 0 1 0-18Z"/></svg>按需联网</span>
         </div>
       </header>
@@ -448,7 +448,7 @@ function chooseCommonSubtool(id: 'ip' | 'dns' | 'text') {
         <template v-if="encodingSubtool === 'encode'">
           <fieldset class="toolbox-choice-row"><legend>编码类型</legend><label><input v-model="encodingMode" type="radio" value="url" name="tool-encoding"> URL 百分号编码</label><label><input v-model="encodingMode" type="radio" value="base64" name="tool-encoding"> Base64（UTF-8）</label></fieldset>
           <div class="toolbox-edit-grid">
-            <div class="toolbox-field"><label for="tool-encoding-input">输入内容</label><textarea id="tool-encoding-input" v-model="encodingInput" :maxlength="MAX_ENCODED_TEXT_LENGTH" class="toolbox-editor" placeholder="输入文本或待解码内容" spellcheck="false"></textarea></div>
+            <div class="toolbox-field"><div class="toolbox-field-header"><label for="tool-encoding-input">输入内容</label><span>{{ encodingInput.length.toLocaleString() }} 字符</span></div><textarea id="tool-encoding-input" v-model="encodingInput" :maxlength="MAX_ENCODED_TEXT_LENGTH" class="toolbox-editor" placeholder="输入文本或待解码内容" spellcheck="false"></textarea></div>
             <div class="toolbox-field"><div class="toolbox-field-header"><label for="tool-encoding-result">转换结果</label><button type="button" class="toolbox-btn small" :disabled="!encodingOutput" @click="copyText(encodingOutput)">复制</button></div><textarea id="tool-encoding-result" :value="encodingOutput" readonly class="toolbox-editor toolbox-output" placeholder="转换结果将显示在这里" spellcheck="false"></textarea></div>
           </div>
           <div class="toolbox-controls"><button type="button" class="toolbox-btn primary" @click="runEncoding('encode')">编码</button><button type="button" class="toolbox-btn" @click="runEncoding('decode')">解码</button><button type="button" class="toolbox-btn" :disabled="!encodingOutput" @click="reuseEncodingOutput">将结果作为输入</button><span class="toolbox-spacer"></span><button type="button" class="toolbox-btn ghost" @click="sampleEncoding">填入示例</button><button type="button" class="toolbox-btn ghost" @click="clearEncoding">清空</button></div>
@@ -499,23 +499,24 @@ function chooseCommonSubtool(id: 'ip' | 'dns' | 'text') {
 .toolbox-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--vp-c-brand-1); }
 .toolbox-intro h1 { margin: 12px 0 8px; color: var(--vp-c-text-1); font-size: clamp(29px, 4vw, 42px); font-weight: 700; letter-spacing: -.035em; line-height: 1.25; }
 .toolbox-intro p, .toolbox-panel-header p { color: var(--vp-c-text-2); line-height: 1.7; font-size: 14px; }
-.toolbox-nav { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; margin-bottom: 28px; }
+.toolbox-nav { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; margin-bottom: 28px; }
 .toolbox-nav-card {
   text-align: left; display: flex; gap: 12px; align-items: center; width: 100%; min-width: 0; padding: 16px; border: 1px solid var(--tool-border); border-radius: var(--ms-radius-md, 12px); background: var(--tool-surface); cursor: pointer; transition: border-color 150ms, background-color 150ms;
 }
 .toolbox-nav-card:hover { border-color: var(--vp-c-brand-1); }
 .toolbox-nav-card[aria-pressed="true"] { border-color: var(--vp-c-brand-1); background: var(--vp-c-brand-soft); }
-.toolbox-nav-icon { display: grid; place-items: center; flex: 0 0 42px; height: 42px; color: var(--vp-c-brand-1); background: var(--vp-c-brand-soft); border-radius: 8px; }
+.toolbox-nav-icon { display: grid; place-items: center; flex: 0 0 44px; height: 44px; color: var(--vp-c-brand-1); background: var(--vp-c-brand-soft); border-radius: 8px; }
 .toolbox-nav-copy { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
 .toolbox-nav-copy strong { font-weight: 650; font-size: 15px; }
 .toolbox-nav-copy span { font-size: 12px; line-height: 1.5; color: var(--vp-c-text-2); }
 .toolbox-panel { background: var(--tool-surface); border: 1px solid var(--tool-border); border-radius: var(--ms-radius-lg, 16px); padding: 26px; min-width: 0; }
-.toolbox-panel-header { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; padding-bottom: 20px; margin-bottom: 22px; border-bottom: 1px solid var(--tool-border); }
+.toolbox-panel-header { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding-bottom: 20px; margin-bottom: 22px; border-bottom: 1px solid var(--tool-border); }
 .toolbox-panel-header h2 { color: var(--vp-c-text-1); font-size: 22px; font-weight: 650; line-height: 1.35; margin: 0 0 5px; }
-.toolbox-panel-actions { display: flex; align-items: center; gap: 8px; flex-shrink: 0; }
+.toolbox-panel-actions { display: flex; align-items: center; gap: 8px; flex-shrink: 0; flex-wrap: wrap; }
+.toolbox-panel-header > div:first-child { min-width: 0; }
 .toolbox-fullscreen-btn { display: inline-flex; align-items: center; justify-content: center; gap: 6px; }
 .toolbox-fullscreen-btn[aria-pressed="true"] { border-color: var(--vp-c-brand-1); color: var(--vp-c-brand-1); background: var(--vp-c-brand-soft); }
-.toolbox-local { white-space: nowrap; display: inline-flex; align-items: center; gap: 4px; color: var(--vp-c-text-2); background: var(--tool-muted); border-radius: 99px; padding: 5px 9px; font-size: 12px; }
+.toolbox-local { white-space: nowrap; display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-height: var(--ms-form-compact-height); box-sizing: border-box; color: var(--vp-c-text-2); background: var(--tool-muted); border: 1px solid transparent; border-radius: 99px; padding: 5px 12px; font-size: 12px; line-height: var(--ms-form-line-height); }
 .toolbox-panel:is(.is-fullscreen, :fullscreen) {
   display: flex;
   flex-direction: column;
@@ -546,28 +547,30 @@ function chooseCommonSubtool(id: 'ip' | 'dns' | 'text') {
 .toolbox-panel.is-json.is-fullscreen .toolbox-field { min-height: 0; }
 .toolbox-panel.is-json.is-fullscreen .toolbox-editor { flex: 1 1 auto; height: auto; min-height: 240px; resize: none; }
 .toolbox-subtabs { display: inline-flex; max-width: 100%; padding: 4px; gap: 4px; margin-bottom: 18px; border: 1px solid var(--tool-border); border-radius: 10px; background: var(--tool-muted); }
-.toolbox-subtabs button { min-height: 44px; padding: 8px 16px; border: 1px solid transparent; border-radius: 6px; color: var(--vp-c-text-2); font-size: 13px; font-weight: 600; cursor: pointer; white-space: nowrap; transition: background-color 150ms, color 150ms, border-color 150ms; }
+.toolbox-subtabs button { min-height: var(--ms-form-height); line-height: var(--ms-form-line-height); padding: 8px 16px; border: 1px solid transparent; border-radius: 6px; color: var(--vp-c-text-2); font-size: 14px; font-weight: 600; cursor: pointer; white-space: nowrap; transition: background-color 150ms, color 150ms, border-color 150ms; }
 .toolbox-subtabs button:hover { color: var(--vp-c-brand-1); }
 .toolbox-subtabs button[aria-pressed="true"] { color: var(--vp-c-brand-1); border-color: var(--tool-border); background: var(--tool-surface); }
 .toolbox-subtabs button:focus-visible { outline: 2px solid var(--vp-c-brand-1); outline-offset: 2px; }
 .toolbox-edit-grid, .toolbox-color-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 20px; align-items: start; min-width: 0; }
-.toolbox-field { display: flex; flex-direction: column; gap: 9px; min-width: 0; }
+.toolbox-field { display: flex; flex-direction: column; gap: 8px; min-width: 0; }
 .toolbox-field > label, .toolbox-field-label, .toolbox-field-header label, .toolbox-choice-row legend { font-size: 14px; font-weight: 600; }
-.toolbox-field-header { display: flex; justify-content: space-between; align-items: center; min-height: 32px; gap: 8px; }
-.toolbox-field-header > span:not(.toolbox-field-label) { font-size: 12px; color: var(--vp-c-text-2); }
-.toolbox-editor, .toolbox-input, .toolbox-matches { width: 100%; border: 1px solid var(--tool-border); border-radius: 8px; background: var(--tool-surface); color: var(--vp-c-text-1); box-sizing: border-box; }
+/* 并列编辑器使用同一标题行高度，复制按钮不会把输出编辑器向下撑。 */
+.toolbox-field-header { display: flex; justify-content: space-between; align-items: center; min-height: var(--ms-form-compact-height); gap: 8px; line-height: var(--ms-form-line-height); }
+.toolbox-field-header > span:not(.toolbox-field-label) { flex-shrink: 0; font-variant-numeric: tabular-nums; font-size: 12px; color: var(--vp-c-text-2); }
+.toolbox-editor, .toolbox-input, .toolbox-matches { width: 100%; border: 1px solid var(--tool-border); border-radius: var(--ms-form-radius); background-color: var(--tool-surface); color: var(--vp-c-text-1); box-sizing: border-box; min-width: 0; }
 .toolbox-editor { display: block; min-height: 260px; height: 260px; padding: 14px; resize: vertical; overflow: auto; font-family: var(--vp-font-family-mono); font-size: 13px; line-height: 1.7; }
 .toolbox-output, .toolbox-matches { background: var(--tool-muted); }
-.toolbox-input { min-height: 44px; padding: 9px 12px; font-size: 14px; }
+.toolbox-input { min-height: var(--ms-form-height); font-size: 14px; line-height: var(--ms-form-line-height); }
+.toolbox-input:not(select) { padding: 8px var(--ms-form-padding); }
 .toolbox-input.mono { font-family: var(--vp-font-family-mono); }
 .toolbox-input::placeholder, .toolbox-editor::placeholder { color: var(--vp-c-text-2); opacity: .8; }
 .toolbox-controls { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-top: 16px; }
-.toolbox-btn { font-size: 13px; font-weight: 600; min-height: 40px; border: 1px solid var(--tool-border); border-radius: 8px; padding: 8px 14px; background: var(--tool-surface); color: var(--vp-c-text-1); white-space: nowrap; cursor: pointer; transition: background-color 150ms, color 150ms, border-color 150ms; }
+.toolbox-btn { display: inline-flex; align-items: center; justify-content: center; gap: 6px; box-sizing: border-box; font-size: 13px; line-height: var(--ms-form-line-height); font-weight: 600; min-height: var(--ms-form-height); border: 1px solid var(--tool-border); border-radius: var(--ms-form-radius); padding: 8px var(--ms-form-padding); background: var(--tool-surface); color: var(--vp-c-text-1); white-space: nowrap; cursor: pointer; transition: background-color 150ms, color 150ms, border-color 150ms; }
 .toolbox-btn:hover:not(:disabled) { background: var(--vp-c-brand-soft); border-color: var(--vp-c-brand-1); color: var(--vp-c-brand-1); }
 .toolbox-btn.primary { color: var(--vp-button-brand-text, #fff); background: var(--vp-button-brand-bg, #4F46E5); border-color: transparent; }
 .toolbox-btn.primary:hover:not(:disabled) { background: var(--vp-button-brand-hover-bg, #4338CA); color: var(--vp-button-brand-hover-text, #fff); border-color: transparent; }
 .toolbox-btn.ghost { border-color: transparent; background: transparent; color: var(--vp-c-text-2); }
-.toolbox-btn.small { padding: 5px 10px; min-height: 32px; font-size: 12px; }
+.toolbox-btn.small { padding: 5px var(--ms-form-padding); min-height: var(--ms-form-compact-height); font-size: 12px; }
 .toolbox-btn:disabled { opacity: .5; cursor: not-allowed; }
 .toolbox-btn:focus-visible, .toolbox-nav-card:focus-visible, .toolbox-input:focus-visible, .toolbox-editor:focus-visible, .toolbox-choice-row input:focus-visible, .toolbox-picker input:focus-visible { outline: 2px solid var(--vp-c-brand-1); outline-offset: 2px; }
 .toolbox-spacer { flex: 1; }
@@ -588,12 +591,12 @@ function chooseCommonSubtool(id: 'ip' | 'dns' | 'text') {
 .toolbox-result-row code { font-family: var(--vp-font-family-mono); font-size: 14px; color: var(--vp-c-text-1); overflow-wrap: anywhere; }
 .toolbox-empty { color: var(--vp-c-text-2); padding: 20px; line-height: 1.7; font-size: 13px; text-align: center; }
 .toolbox-picker { display: flex; gap: 10px; align-items: center; min-height: 44px; cursor: pointer; color: var(--vp-c-text-2); }
-.toolbox-picker > input { width: 50px; height: 40px; cursor: pointer; padding: 3px; border: 1px solid var(--tool-border); border-radius: 8px; }
+.toolbox-picker > input { width: 52px; height: var(--ms-form-height); cursor: pointer; padding: 3px; border: 1px solid var(--tool-border); border-radius: 8px; }
 .toolbox-swatch { display: grid; place-items: center; min-height: 110px; border: 1px solid var(--tool-border); border-radius: 10px; color: var(--vp-c-text-2); font-size: 13px; }
 .toolbox-swatch.empty { background: var(--tool-muted); }
-.toolbox-choice-row { display: flex; align-items: center; flex-wrap: wrap; gap: 5px 16px; margin: 0 0 14px; padding: 0; border: 0; min-width: 0; }
+.toolbox-choice-row { display: flex; align-items: center; flex-wrap: wrap; gap: 8px 16px; margin: 0 0 16px; padding: 0; border: 0; min-width: 0; }
 .toolbox-choice-row legend { padding: 0; margin-bottom: 7px; }
-.toolbox-choice-row label { display: inline-flex; align-items: center; gap: 6px; min-height: 36px; cursor: pointer; font-size: 13px; color: var(--vp-c-text-2); }
+.toolbox-choice-row label { display: inline-flex; align-items: center; gap: 8px; min-height: var(--ms-form-height); cursor: pointer; font-size: 13px; color: var(--vp-c-text-2); }
 .toolbox-choice-row input { width: 16px; height: 16px; appearance: auto; accent-color: var(--vp-c-brand-1); cursor: pointer; }
 .toolbox-choice-row code { color: var(--vp-c-text-1); font-family: var(--vp-font-family-mono); font-weight: 600; }
 .regex-flags { margin-top: 12px; }
@@ -603,7 +606,7 @@ function chooseCommonSubtool(id: 'ip' | 'dns' | 'text') {
 .toolbox-matches li:last-child { border-bottom: 0; }
 .toolbox-match-meta { font-size: 12px; color: var(--vp-c-text-2); }
 .toolbox-matches code { color: var(--vp-c-text-1); font-family: var(--vp-font-family-mono); font-size: 13px; overflow-wrap: anywhere; white-space: pre-wrap; }
-.toolbox-realtime { display: inline-flex; align-items: center; gap: 7px; min-height: 40px; cursor: pointer; color: var(--vp-c-text-2); font-size: 13px; }
+.toolbox-realtime { display: inline-flex; align-items: center; gap: 8px; min-height: var(--ms-form-height); cursor: pointer; color: var(--vp-c-text-2); font-size: 13px; }
 .toolbox-realtime input { width: 16px; height: 16px; appearance: auto; accent-color: var(--vp-c-brand-1); }
 .toolbox-realtime input:focus-visible { outline: 2px solid var(--vp-c-brand-1); outline-offset: 2px; }
 .toolbox-highlight { margin-top: 16px; min-width: 0; }
@@ -619,24 +622,26 @@ function chooseCommonSubtool(id: 'ip' | 'dns' | 'text') {
   .toolbox-intro { margin-bottom: 22px; }
   .toolbox-nav { gap: 8px; margin-bottom: 18px; }
   .toolbox-nav-card { padding: 12px; gap: 8px; }
-  .toolbox-nav-icon { flex-basis: 30px; height: 32px; }
+  .toolbox-nav-icon { flex-basis: 32px; height: 32px; }
   .toolbox-nav-icon svg { width: 18px; height: 18px; }
   .toolbox-nav-copy strong { font-size: 13px; }
-  .toolbox-nav-copy span { font-size: 11px; }
+  .toolbox-nav-copy span { font-size: 12px; }
   .toolbox-panel { padding: 16px; }
   .toolbox-panel-header { margin-bottom: 16px; padding-bottom: 16px; }
-  .toolbox-panel.can-fullscreen .toolbox-panel-header { flex-wrap: wrap; }
+  .toolbox-panel-header { flex-wrap: wrap; }
   .toolbox-subtabs { display: flex; }
   .toolbox-subtabs button { flex: 1; padding-inline: 8px; }
   .toolbox-panel.can-fullscreen .toolbox-panel-actions { margin-left: auto; }
   .toolbox-panel.is-json.is-fullscreen > .toolbox-edit-grid { flex: none; }
   .toolbox-panel.is-json.is-fullscreen .toolbox-editor { flex: none; min-height: 260px; height: clamp(260px, 48dvh, 500px); }
   .toolbox-panel-header h2 { font-size: 20px; }
-  .toolbox-local { font-size: 11px; }
+  .toolbox-local { font-size: 12px; min-height: var(--ms-form-height); }
+  .toolbox-field-header { min-height: var(--ms-form-height); }
+  .toolbox-input, .toolbox-editor { font-size: 16px; }
   .toolbox-edit-grid, .toolbox-color-grid { grid-template-columns: minmax(0, 1fr); gap: 14px; }
   .toolbox-editor, .toolbox-matches { min-height: 190px; height: 190px; }
-  .toolbox-btn, .toolbox-btn.small, .toolbox-choice-row label, .toolbox-realtime { min-height: 44px; }
-  .toolbox-controls { gap: 6px; }
+  .toolbox-btn.small { min-height: var(--ms-form-height); }
+  .toolbox-controls { gap: 8px; }
   .toolbox-spacer { display: none; }
 }
 @media (max-width: 370px) { .toolbox-nav { grid-template-columns: minmax(0, 1fr); } }

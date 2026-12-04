@@ -161,10 +161,10 @@ const progressValue = (value: number | undefined) => Math.max(0, Math.min(100, M
       <div class="center-controls">
         <label class="center-input">
           <span>标题筛选</span>
-          <div class="search-field">
+          <span class="search-field">
             <svg width="18" height="18" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.7" fill="none" stroke-linecap="round" aria-hidden="true"><circle cx="10.8" cy="10.8" r="6.8"/><path d="m16 16 4.5 4.5"/></svg>
             <input v-model="query" type="search" autocomplete="off" placeholder="输入文档标题或文件名" />
-          </div>
+          </span>
         </label>
         <label class="center-input center-sort">
           <span>排序方式</span>
@@ -198,14 +198,17 @@ const progressValue = (value: number | undefined) => Math.max(0, Math.min(100, M
       <div v-if="pageEntries.length" class="center-grid">
         <article v-for="entry in pageEntries" :key="entry.doc.url" class="document-card">
           <a class="card-main" :href="withBase(entry.doc.url)">
-            <span class="card-topic"><UiIcon name="file" :size="16" /> {{ entry.doc.section }}</span>
+            <span class="card-topic">
+              <UiIcon name="file" :size="16" />
+              <span>{{ entry.doc.section }}</span>
+              <UiIcon class="card-arrow" name="arrow" :size="16" />
+            </span>
             <span class="card-title">{{ entry.doc.title }}</span>
             <span class="card-metadata">
               <span v-if="entry.doc.updated"><time :datetime="entry.doc.updated">{{ formatDocumentDate(entry.doc.updated) }}</time> 更新</span>
               <span v-else>暂无更新记录</span>
               <span v-if="entry.doc.readingMinutes">约 {{ entry.doc.readingMinutes }} 分钟</span>
             </span>
-            <UiIcon class="card-arrow" name="arrow" :size="17" />
           </a>
           <div v-if="view === 'recent'" class="card-footer reading-footer">
             <div class="card-progress-wrap">
@@ -264,51 +267,57 @@ const progressValue = (value: number | undefined) => Math.max(0, Math.min(100, M
 .center-total { display: flex; align-items: baseline; gap: 7px; color: var(--vp-c-text-2); white-space: nowrap; font-size: 13px; }
 .center-total strong { color: var(--vp-c-brand-1); font-size: 34px; font-variant-numeric: tabular-nums; font-weight: 700; line-height: 1.2; }
 .center-tabs { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; margin: 28px 0 20px; padding-bottom: 12px; border-bottom: 1px solid var(--ms-border, var(--vp-c-divider)); }
-.center-tabs button, .center-sections button, .center-pagination button { display: inline-flex; align-items: center; justify-content: center; gap: 8px; border: 1px solid transparent; border-radius: 8px; font-size: 14px; font-weight: 500; padding: 9px 12px; min-height: 40px; color: var(--vp-c-text-2); cursor: pointer; }
+.center-tabs button, .center-sections button, .center-pagination button { display: inline-flex; align-items: center; justify-content: center; gap: 8px; border: 1px solid transparent; border-radius: var(--ms-form-radius, 8px); font-size: 14px; font-weight: 500; line-height: var(--ms-form-line-height, 20px); padding: 8px var(--ms-form-padding, 12px); min-height: var(--ms-form-height, 44px); color: var(--vp-c-text-2); cursor: pointer; }
 .center-tabs button span, .center-sections button span { font-size: 12px; font-variant-numeric: tabular-nums; }
 .center-tabs button:hover, .center-sections button:hover { background: var(--vp-c-bg-soft); color: var(--vp-c-text-1); }
 .center-tabs button.selected, .center-sections button.selected { color: var(--vp-c-brand-1); background: var(--vp-c-brand-soft); border-color: var(--vp-c-brand-1); }
 .center-filters { display: grid; gap: 16px; margin-bottom: 24px; }
 .center-controls { display: grid; grid-template-columns: minmax(0, 1fr) minmax(180px, 240px); gap: 16px; }
-.center-input { display: grid; gap: 6px; min-width: 0; color: var(--vp-c-text-2); font-size: 13px; }
-.search-field, .center-input select { display: flex; align-items: center; gap: 8px; min-height: 44px; padding: 0 12px; color: var(--vp-c-text-1); background: var(--ms-surface, var(--vp-c-bg)); border: 1px solid var(--ms-border, var(--vp-c-divider)); border-radius: 8px; font: inherit; font-size: 14px; }
+.center-input { display: grid; gap: 8px; min-width: 0; color: var(--vp-c-text-2); font-size: 13px; line-height: var(--ms-form-line-height, 20px); }
+/* 输入框和排序控件共享行高与最小高度，避免默认输入行高叠加内边距后比 select 更高。 */
+.search-field, .center-input select { box-sizing: border-box; min-height: var(--ms-form-height, 44px); color: var(--vp-c-text-1); background-color: var(--ms-surface, var(--vp-c-bg)); border: 1px solid var(--ms-border, var(--vp-c-divider)); border-radius: var(--ms-form-radius, 8px); font: inherit; font-size: 14px; line-height: var(--ms-form-line-height, 20px); }
+.search-field { display: flex; align-items: center; gap: 8px; padding-inline: var(--ms-form-padding, 12px); }
 .search-field:focus-within, .center-input select:focus-visible { outline: 2px solid var(--vp-c-brand-1); outline-offset: 2px; }
 .search-field svg { flex-shrink: 0; color: var(--vp-c-text-2); }
-.search-field input { min-width: 0; flex: 1; padding: 10px 0; outline: none; }
+.search-field input { width: 100%; min-width: 0; flex: 1; padding: 10px 0; line-height: inherit; outline: none; }
 .search-field input::placeholder { color: var(--vp-c-text-2); }
-.center-input select { width: 100%; cursor: pointer; appearance: auto; }
+.center-input select { width: 100%; cursor: pointer; }
 .center-sections { display: flex; flex-wrap: wrap; gap: 8px; }
-.center-sections button { font-size: 13px; border-color: var(--ms-border, var(--vp-c-divider)); min-height: 38px; }
+.center-sections button { font-size: 13px; border-color: var(--ms-border, var(--vp-c-divider)); min-height: var(--ms-form-compact-height, 32px); padding-block: 4px; }
 .center-note { color: var(--vp-c-text-2); font-size: 13px; line-height: 1.65; }
 .center-results { scroll-margin-top: calc(var(--vp-nav-height) + 18px); outline: none; }
 .results-heading { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 8px; min-height: 36px; margin: 0 0 12px; color: var(--vp-c-text-2); font-size: 14px; }
 .results-heading strong { color: var(--vp-c-text-1); font-weight: 600; font-variant-numeric: tabular-nums; }
-.clear-controls { display: flex; align-items: center; flex-wrap: wrap; gap: 4px 12px; }
-.text-control { color: var(--vp-c-brand-1); font-size: 13px; cursor: pointer; padding: 8px 4px; }
+.clear-controls { display: flex; align-items: center; flex-wrap: wrap; gap: 8px 12px; }
+.text-control, .resume-link { display: inline-flex; align-items: center; justify-content: center; min-height: var(--ms-form-compact-height, 32px); line-height: var(--ms-form-line-height, 20px); }
+.text-control { color: var(--vp-c-brand-1); font-size: 13px; cursor: pointer; padding: 4px 8px; white-space: nowrap; border-radius: var(--ms-form-radius, 8px); }
 .text-control:hover { text-decoration: underline; text-underline-offset: 3px; }
 .center-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
 .document-card { display: flex; flex-direction: column; min-width: 0; border: 1px solid var(--ms-border, var(--vp-c-divider)); border-radius: 12px; background: var(--ms-surface, var(--vp-c-bg)); }
 .document-card:hover { border-color: var(--vp-c-brand-1); }
-.card-main { position: relative; display: flex; flex: 1; flex-direction: column; min-width: 0; padding: 18px 36px 18px 18px; gap: 9px; border-radius: inherit; text-decoration: none; }
-.card-topic { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; color: var(--vp-c-brand-1); font-weight: 500; }
+.card-main { display: flex; flex: 1; flex-direction: column; min-width: 0; padding: 16px; gap: 8px; border-radius: inherit; text-decoration: none; }
+.card-topic { display: flex; align-items: center; gap: 8px; min-width: 0; font-size: 12px; line-height: var(--ms-form-line-height, 20px); color: var(--vp-c-brand-1); font-weight: 500; }
+.card-topic > span { min-width: 0; overflow-wrap: anywhere; }
+.card-topic svg { flex: none; }
 .card-title { font-size: 16px; font-weight: 600; line-height: 1.6; overflow-wrap: anywhere; color: var(--vp-c-text-1); }
 .card-main:hover .card-title { color: var(--vp-c-brand-1); }
 .card-metadata { display: flex; flex-wrap: wrap; gap: 4px 10px; font-size: 12px; color: var(--vp-c-text-2); margin-top: auto; line-height: 1.7; font-variant-numeric: tabular-nums; }
-.card-arrow { position: absolute; top: 18px; right: 14px; color: var(--vp-c-text-2); }
-.card-footer { margin: 0 14px; padding: 13px 4px; border-top: 1px solid var(--ms-border, var(--vp-c-divider)); display: flex; align-items: center; justify-content: space-between; gap: 10px; color: var(--vp-c-text-2); font-size: 12px; }
-.card-progress-wrap { display: flex; flex: 1; min-width: 0; align-items: center; gap: 8px; font-variant-numeric: tabular-nums; }
+.card-arrow { margin-inline-start: auto; color: var(--vp-c-text-2); }
+.card-footer { margin: 0 16px; padding: 8px 0; border-top: 1px solid var(--ms-border, var(--vp-c-divider)); display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 8px; color: var(--vp-c-text-2); font-size: 12px; }
+.card-progress-wrap { display: flex; flex: 1; min-width: min(120px, 100%); align-items: center; gap: 8px; font-variant-numeric: tabular-nums; }
 .card-progress-wrap progress { width: 100%; min-width: 0; height: 5px; flex: 1; border: 0; border-radius: 5px; overflow: hidden; appearance: none; background: var(--vp-c-bg-soft); color: var(--vp-c-brand-1); }
 .card-progress-wrap progress::-webkit-progress-bar { background: var(--vp-c-bg-soft); }
 .card-progress-wrap progress::-webkit-progress-value { background: var(--vp-c-brand-1); }
 .card-progress-wrap progress::-moz-progress-bar { background: var(--vp-c-brand-1); }
-.resume-link { display: inline-flex; align-items: center; gap: 4px; color: var(--vp-c-brand-1); font-size: 13px; font-weight: 500; white-space: nowrap; }
+.resume-link { gap: 4px; color: var(--vp-c-brand-1); font-size: 13px; font-weight: 500; white-space: nowrap; }
+.resume-link svg { flex: none; }
 .center-empty { display: grid; place-items: center; text-align: center; padding: 48px 16px; gap: 12px; border: 1px dashed var(--ms-border, var(--vp-c-divider)); border-radius: 12px; color: var(--vp-c-text-2); }
 .center-empty > svg { color: var(--vp-c-brand-1); }
 .center-empty h2 { color: var(--vp-c-text-1); font-size: 18px; font-weight: 600; }
 .center-empty p { font-size: 14px; line-height: 1.65; }
-.empty-action { margin-top: 4px; min-height: 40px; padding: 8px 16px; border: 1px solid var(--vp-c-brand-1); color: var(--vp-c-brand-1); border-radius: 8px; cursor: pointer; font-size: 14px; font-weight: 500; }
+.empty-action { margin-top: 4px; min-height: var(--ms-form-height, 44px); padding: 8px 16px; border: 1px solid var(--vp-c-brand-1); color: var(--vp-c-brand-1); border-radius: var(--ms-form-radius, 8px); cursor: pointer; font-size: 14px; font-weight: 500; line-height: var(--ms-form-line-height, 20px); }
 .empty-action:hover { background: var(--vp-c-brand-soft); }
-.center-pagination { display: flex; align-items: center; justify-content: center; gap: 12px; padding-top: 24px; color: var(--vp-c-text-2); font-size: 13px; font-variant-numeric: tabular-nums; }
+.center-pagination { display: flex; align-items: center; justify-content: center; flex-wrap: wrap; gap: 12px; padding-top: 24px; color: var(--vp-c-text-2); font-size: 13px; font-variant-numeric: tabular-nums; }
 .center-pagination button { border-color: var(--ms-border, var(--vp-c-divider)); color: var(--vp-c-text-1); }
 .center-pagination button:not(:disabled):hover { color: var(--vp-c-brand-1); background: var(--vp-c-brand-soft); }
 .center-pagination button:disabled { opacity: .5; cursor: not-allowed; }
@@ -319,13 +328,14 @@ const progressValue = (value: number | undefined) => Math.max(0, Math.min(100, M
   .center-hero { padding: 24px 20px; }
   .center-hero-content { align-items: flex-start; flex-direction: column; gap: 12px; }
   .center-total strong { font-size: 28px; }
-  .center-tabs { gap: 4px; margin: 20px 0 16px; }
-  .center-tabs button { flex: 1; padding-inline: 8px; font-size: 13px; min-height: 44px; gap: 4px; white-space: nowrap; }
-  .center-controls { grid-template-columns: 1fr; gap: 10px; }
+  .center-tabs { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; margin: 20px 0 16px; }
+  .center-tabs button { min-width: 0; padding-inline: 4px; font-size: 13px; min-height: var(--ms-form-height, 44px); gap: 4px; flex-wrap: wrap; }
+  .center-controls { grid-template-columns: 1fr; gap: 12px; }
   .center-grid { grid-template-columns: 1fr; }
-  .center-sections { gap: 6px; }
-  .center-sections button { min-height: 44px; }
-  .text-control, .center-pagination button, .empty-action { min-height: 44px; }
-  .resume-link { min-height: 36px; }
+  .center-sections button, .text-control, .resume-link { min-height: var(--ms-form-height, 44px); }
+}
+@media (max-width: 374px) {
+  /* 小屏保留每个可切换视图的完整标题和计数，避免其中一个标签独自掉到下一行。 */
+  .center-tabs button { flex-direction: column; justify-content: center; gap: 2px; }
 }
 </style>

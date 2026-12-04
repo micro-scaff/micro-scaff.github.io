@@ -194,13 +194,13 @@ onBeforeUnmount(() => {
   display: flex;
   align-items: center;
   min-width: 0;
-  min-height: 40px;
+  min-height: var(--ms-form-height, 44px);
   gap: 8px;
-  padding: 0 10px;
+  padding: 0 var(--ms-form-padding, 12px);
   color: var(--vp-c-text-2);
   background: var(--ms-surface, var(--vp-c-bg));
   border: 1px solid var(--ms-border, var(--vp-c-divider));
-  border-radius: var(--ms-radius-sm, 8px);
+  border-radius: var(--ms-form-radius, 8px);
   transition: border-color 150ms ease, box-shadow 150ms ease;
 }
 .sidebar-tools__search:focus-within {
@@ -216,10 +216,11 @@ onBeforeUnmount(() => {
   flex: 1;
   min-width: 0;
   width: 0;
-  min-height: 38px;
+  min-height: calc(var(--ms-form-height, 44px) - 2px);
   color: var(--vp-c-text-1);
   font: inherit;
   font-size: 13px;
+  line-height: var(--ms-form-line-height, 20px);
   outline: none;
   background: transparent;
 }
@@ -234,9 +235,10 @@ onBeforeUnmount(() => {
   align-items: center;
   justify-content: center;
   flex-shrink: 0;
-  min-width: 28px;
-  min-height: 28px;
-  margin-right: -5px;
+  min-width: var(--ms-form-compact-height, 32px);
+  min-height: var(--ms-form-compact-height, 32px);
+  /* 图标居中于按钮并维持搜索框两端相近的视觉留白。 */
+  margin-inline-end: -8px;
   color: var(--vp-c-text-2);
   border-radius: 6px;
   cursor: pointer;
@@ -244,7 +246,7 @@ onBeforeUnmount(() => {
 .sidebar-tools__actions {
   display: flex;
   flex-wrap: wrap;
-  gap: 6px;
+  gap: 8px;
   margin-top: 8px;
 }
 .sidebar-tools__actions button {
@@ -252,19 +254,19 @@ onBeforeUnmount(() => {
   align-items: center;
   justify-content: center;
   flex: 1;
-  min-height: 34px;
-  gap: 4px;
+  min-height: var(--ms-form-compact-height, 32px);
+  gap: 6px;
   padding: 4px 6px;
   color: var(--vp-c-text-2);
   border: 1px solid var(--ms-border, var(--vp-c-divider));
-  border-radius: var(--ms-radius-sm, 8px);
+  border-radius: var(--ms-form-radius, 8px);
   font-size: 12px;
-  line-height: 1.5;
+  line-height: var(--ms-form-line-height, 20px);
   white-space: nowrap;
   cursor: pointer;
 }
 .sidebar-tools__actions button:disabled {
-  cursor: default;
+  cursor: not-allowed;
   opacity: 0.5;
 }
 @media (hover: hover) {
@@ -288,20 +290,19 @@ onBeforeUnmount(() => {
 .sidebar-tools__status:empty {
   margin: 0;
 }
-@media (max-width: 959px) {
-  .sidebar-tools__search {
-    min-height: 44px;
-  }
+@media (max-width: 959px), (pointer: coarse) {
   .sidebar-tools__search input {
-    min-height: 42px;
     font-size: 16px;
   }
   .sidebar-tools__actions button,
   .sidebar-tools__clear {
-    min-height: 44px;
+    min-height: var(--ms-form-height, 44px);
   }
   .sidebar-tools__clear {
-    min-width: 44px;
+    min-width: var(--ms-form-height, 44px);
+    /* 清空按钮出现时不抬高输入框，避免搜索过滤使下方目录上下跳动。 */
+    margin-block: -1px;
+    margin-inline-end: calc(-1 * var(--ms-form-padding, 12px));
   }
 }
 @media (prefers-reduced-motion: reduce) {

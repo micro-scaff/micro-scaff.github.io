@@ -40,18 +40,18 @@ function choose(id: CommonToolId) {
 
 <style scoped>
 .common-tools { display: grid; gap: 20px; min-width: 0; }
-.common-tabs { display: inline-flex; justify-self: start; gap: 4px; padding: 4px; border: 1px solid var(--tool-border); border-radius: 10px; background: var(--tool-muted); max-width: 100%; }
-.common-tabs button { min-width: 96px; min-height: 44px; padding: 8px 16px; border: 1px solid transparent; border-radius: 6px; color: var(--vp-c-text-2); font-size: 14px; font-weight: 600; white-space: nowrap; cursor: pointer; transition: color 150ms, background-color 150ms, border-color 150ms; }
+.common-tabs { display: inline-flex; box-sizing: border-box; justify-self: start; gap: 4px; padding: 4px; border: 1px solid var(--tool-border); border-radius: 10px; background: var(--tool-muted); max-width: 100%; }
+.common-tabs button { min-width: 96px; min-height: var(--ms-form-height, 44px); padding: 8px 16px; border: 1px solid transparent; border-radius: 6px; color: var(--vp-c-text-2); font-size: 13px; line-height: var(--ms-form-line-height, 20px); font-weight: 600; white-space: nowrap; cursor: pointer; transition: color 150ms, background-color 150ms, border-color 150ms; }
 .common-tabs button:hover { color: var(--vp-c-brand-1); }
 .common-tabs button.selected { color: var(--vp-c-brand-1); background: var(--tool-surface); border-color: var(--tool-border); }
 .common-tabs button:focus-visible { outline: 2px solid var(--vp-c-brand-1); outline-offset: 1px; }
 .common-text { display: grid; min-width: 0; gap: 16px; }
-.common-local-note { display: flex; align-items: flex-start; gap: 7px; color: var(--vp-c-text-2); font-size: 13px; line-height: 1.65; }
-.common-local-note svg { flex: none; color: var(--vp-c-brand-1); margin-top: 3px; }
+.common-local-note { display: flex; align-items: flex-start; gap: 8px; color: var(--vp-c-text-2); font-size: 13px; line-height: 1.65; }
+.common-local-note svg { flex: none; color: var(--vp-c-brand-1); margin-top: 2px; }
 @media (max-width: 640px) {
   .common-tools { gap: 16px; }
-  .common-tabs { justify-self: stretch; width: 100%; }
-  .common-tabs button { min-width: 0; flex: 1; padding-inline: 7px; }
+  .common-tabs { justify-self: stretch; width: 100%; flex-wrap: wrap; }
+  .common-tabs button { min-width: max-content; flex: 1 1 0; padding-inline: 8px; }
 }
 @media (prefers-reduced-motion: reduce) { .common-tabs button { transition: none; } }
 </style>

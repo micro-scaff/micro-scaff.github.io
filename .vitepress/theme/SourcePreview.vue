@@ -2,6 +2,7 @@
 import { computed, nextTick, onBeforeUnmount, ref, watch } from "vue";
 import { useRoute, withBase } from "vitepress";
 import AttachmentTree from "./AttachmentTree.vue";
+import UiIcon from "./UiIcon.vue";
 import {
   defaultFile,
   flattenFiles,
@@ -133,7 +134,9 @@ onBeforeUnmount(close);
       @cancel.prevent="close"
     >
       <header class="source-preview__toolbar">
-        <button type="button" autofocus title="返回原文（Esc）" @click="close">← 返回</button>
+        <button type="button" autofocus title="返回原文（Esc）" @click="close">
+          <UiIcon name="arrow" :size="16" class="source-preview__back-icon" /> 返回
+        </button>
         <button
           v-if="isDirectory"
           ref="directoryToggle"
@@ -142,7 +145,7 @@ onBeforeUnmount(close);
           :aria-expanded="mobileTreeOpen"
           @click="mobileTreeOpen = !mobileTreeOpen"
         >{{ mobileTreeOpen ? '查看文件' : '文件目录' }}</button>
-        <span class="source-preview__path" :title="path">{{ path }}</span>
+        <span class="source-preview__path" :title="path" tabindex="0">{{ path }}</span>
         <button v-if="kind === 'text'" type="button" aria-live="polite" @click="copy">{{ copyLabel }}</button>
         <a :href="downloadUrl" :download="downloadName">{{ isDirectory ? '下载整个目录' : '下载' }}</a>
       </header>
@@ -161,9 +164,13 @@ onBeforeUnmount(close);
           <!-- 媒体始终使用当前所选文件 URL；顶部下载则使用原始引用目标。 -->
           <template v-else-if="kind === 'image'">
             <div class="source-preview__image-tools" aria-label="图片操作">
-              <button type="button" aria-label="缩小" @click="zoom = Math.max(0.2, zoom - 0.2)">−</button>
-              <span>{{ Math.round(zoom * 100) }}%</span>
-              <button type="button" aria-label="放大" @click="zoom = Math.min(5, zoom + 0.2)">＋</button>
+              <button type="button" class="source-preview__zoom-button" aria-label="缩小" :disabled="zoom <= 0.2" @click="zoom = Math.max(0.2, zoom - 0.2)">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" aria-hidden="true"><path d="M5 12h14" /></svg>
+              </button>
+              <span class="source-preview__zoom-value">{{ Math.round(zoom * 100) }}%</span>
+              <button type="button" class="source-preview__zoom-button" aria-label="放大" :disabled="zoom >= 5" @click="zoom = Math.min(5, zoom + 0.2)">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" aria-hidden="true"><path d="M5 12h14M12 5v14" /></svg>
+              </button>
               <button type="button" @click="rotation -= 90">向左旋转</button>
               <button type="button" @click="rotation += 90">向右旋转</button>
               <button type="button" @click="zoom = 1; rotation = 0">重置</button>
@@ -214,8 +221,21 @@ onBeforeUnmount(close);
   mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8zM14 2v6h6M8 13h8M8 17h5'/%3E%3C/svg%3E") center / contain no-repeat;
   content: "";
 }
+/* 图片附件已自带可视预览，不应在图片上方重复显示文件链接图标。 */
+.source-preview-link:has(> img) {
+  display: inline-block;
+  max-width: 100%;
+  vertical-align: middle;
+  cursor: zoom-in;
+}
+.source-preview-link:has(> img)::before { display: none; }
 .source-preview-link:hover {
   color: var(--vp-c-brand-2);
+}
+.source-preview-link:focus-visible {
+  outline: 2px solid var(--vp-c-brand-1);
+  outline-offset: 3px;
+  border-radius: 2px;
 }
 .source-preview {
   position: fixed;
@@ -229,6 +249,7 @@ onBeforeUnmount(close);
   /* iOS 等设备的安全区域保留给系统状态栏和底部手势条。 */
   box-sizing: border-box;
   padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
+  overflow: hidden;
   border: 0;
   color: var(--vp-c-text-1);
   background: var(--ms-surface);
@@ -244,7 +265,7 @@ onBeforeUnmount(close);
   display: flex;
   flex-shrink: 0;
   align-items: center;
-  gap: 16px;
+  gap: 8px;
   padding: 12px 20px;
   border-bottom: 1px solid var(--ms-border);
   background: var(--ms-surface-muted);
@@ -253,30 +274,40 @@ onBeforeUnmount(close);
 .source-preview__toolbar a {
   display: inline-flex;
   flex-shrink: 0;
-  min-height: var(--ms-control-height);
+  min-height: var(--ms-form-height, 44px);
   align-items: center;
   justify-content: center;
-  padding: 6px 12px;
+  gap: 6px;
+  padding: 8px var(--ms-form-padding, 12px);
   border: 1px solid var(--ms-border);
-  border-radius: var(--ms-radius-sm);
+  border-radius: var(--ms-form-radius, 8px);
   font: inherit;
   font-size: var(--ms-font-caption);
+  line-height: var(--ms-form-line-height, 20px);
   color: var(--vp-c-text-1);
   background: var(--ms-surface);
   cursor: pointer;
   text-decoration: none;
+  white-space: nowrap;
   transition: background-color var(--ms-motion-fast) ease, border-color var(--ms-motion-fast) ease;
+}
+.source-preview__back-icon {
+  flex: none;
+  transform: rotate(180deg);
 }
 .source-preview__path {
   flex: 1;
   min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  /* 路径可换行，超长时在两行内滚动，保证正文预览仍有足够的空间。 */
+  max-height: 3.2em;
+  overflow: auto;
+  overflow-wrap: anywhere;
+  scrollbar-width: thin;
   text-align: center;
   color: var(--vp-c-text-2);
   font-family: var(--vp-font-family-mono);
   font-size: 13px;
+  line-height: 1.6;
 }
 /* 桌面双栏独立滚动；min-width: 0 防止代码长行撑开整个弹层。 */
 .source-preview__toolbar .source-preview__directory-toggle {
@@ -286,6 +317,7 @@ onBeforeUnmount(close);
   display: flex;
   flex: 1;
   min-height: 0;
+  overflow: hidden;
 }
 .source-preview__sidebar {
   flex: 0 0 260px;
@@ -325,8 +357,9 @@ onBeforeUnmount(close);
   line-height: 1.7;
   tab-size: 2;
 }
-:global(.dark) .source-preview__code :deep(.shiki),
-:global(.dark) .source-preview__code :deep(.shiki span) {
+/* scoped 选择器只给预览容器添加作用域属性，避免 :global(.dark) 吞掉后续选择器。 */
+.dark .source-preview__code :deep(.shiki),
+.dark .source-preview__code :deep(.shiki span) {
   color: var(--shiki-dark) !important;
   background-color: var(--shiki-dark-bg) !important;
 }
@@ -335,7 +368,7 @@ onBeforeUnmount(close);
   width: 100%;
   min-height: 0;
   border: 0;
-  background: white;
+  background: var(--ms-surface-muted);
 }
 .source-preview__message, .source-preview__media {
   flex: 1;
@@ -345,10 +378,13 @@ onBeforeUnmount(close);
   flex-direction: column;
   align-items: center;
   justify-content: center;
+  justify-content: safe center;
   gap: 16px;
   padding: 24px;
   text-align: center;
+  overflow-wrap: anywhere;
 }
+.source-preview__message > * { min-width: 0; max-width: 100%; flex-shrink: 0; }
 .source-preview__media video {
   max-width: 100%;
   max-height: 100%;
@@ -357,15 +393,33 @@ onBeforeUnmount(close);
   width: min(100%, 600px);
 }
 .source-preview__message button, .source-preview__image-tools button {
-  min-height: var(--ms-control-height);
-  padding: 6px 12px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: var(--ms-form-height, 44px);
+  padding: 8px var(--ms-form-padding, 12px);
   border: 1px solid var(--ms-border);
-  border-radius: var(--ms-radius-sm);
+  border-radius: var(--ms-form-radius, 8px);
   background: var(--ms-surface);
   color: var(--vp-c-text-1);
   font-size: var(--ms-font-caption);
+  line-height: var(--ms-form-line-height, 20px);
   cursor: pointer;
   transition: background-color var(--ms-motion-fast) ease, border-color var(--ms-motion-fast) ease;
+}
+.source-preview__image-tools button:disabled {
+  opacity: .5;
+  cursor: not-allowed;
+}
+.source-preview__image-tools .source-preview__zoom-button {
+  min-width: var(--ms-form-height, 44px);
+  padding-inline: 0;
+}
+.source-preview__zoom-value {
+  min-width: 48px;
+  font-variant-numeric: tabular-nums;
+  text-align: center;
+  font-size: var(--ms-font-caption);
 }
 .source-preview__image-tools {
   display: flex;
@@ -391,7 +445,7 @@ onBeforeUnmount(close);
 }
 @media (hover: hover) {
   .source-preview__toolbar :is(button, a):hover,
-  .source-preview__image-tools button:hover,
+  .source-preview__image-tools button:hover:not(:disabled),
   .source-preview__message button:hover {
     border-color: var(--vp-c-brand-1);
     background: var(--vp-c-brand-soft);
@@ -407,12 +461,12 @@ onBeforeUnmount(close);
   /* 手机分两行工具栏，路径独占第二行；操作按钮可换行，不挤压文件内容。 */
   .source-preview__toolbar {
     flex-wrap: wrap;
-    gap: 6px;
+    gap: 8px;
     padding: 8px 12px;
   }
   .source-preview__toolbar button,
   .source-preview__toolbar a {
-    min-height: 44px;
+    min-height: var(--ms-form-height, 44px);
     padding: 8px;
     font-size: 13px;
     display: inline-flex;
@@ -423,7 +477,7 @@ onBeforeUnmount(close);
   }
   .source-preview__path {
     order: 1;
-    flex: 0 0 100%;
+    flex: 1 0 100%;
     text-align: left;
   }
   /* 文件树和代码区交替占满宽度。CSS 媒体查询负责布局，避免 SSR/客户端宽度不一致。 */
@@ -438,9 +492,6 @@ onBeforeUnmount(close);
   }
   .source-preview__body.is-tree-open .source-preview__content {
     display: none;
-  }
-  .source-preview__image-tools button {
-    min-height: 44px;
   }
   .source-preview__code :deep(pre) {
     padding: 16px;
@@ -474,10 +525,7 @@ onBeforeUnmount(close);
   }
 
   .source-preview__path {
-    padding: 0 12px;
-    white-space: normal;
-    overflow-wrap: anywhere;
-    line-height: 1.6;
+    margin: 0 4px;
   }
 
   .source-preview__sidebar {

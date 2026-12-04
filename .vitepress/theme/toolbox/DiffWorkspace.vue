@@ -424,28 +424,30 @@ function rightKind(row: DiffRow): 'equal' | 'add' | 'empty' {
   column-gap: 20px;
   row-gap: 10px;
 }
-.diff-mode { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
+.diff-mode { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; min-width: 0; }
 .diff-mode-label { color: var(--vp-c-text-1); font-size: 14px; font-weight: 650; }
 .diff-mode-hint { flex: 1 1 240px; color: var(--vp-c-text-2); font-size: 13px; line-height: 1.6; }
 .diff-segment {
   display: inline-flex;
-  padding: 3px;
+  max-width: 100%;
+  padding: 4px;
   border: 1px solid var(--tool-border);
-  border-radius: var(--ms-radius-md, 8px);
+  border-radius: var(--ms-radius-md, 10px);
   background: var(--tool-muted);
-  gap: 2px;
+  gap: 4px;
 }
 .diff-segment button {
   display: inline-flex;
   justify-content: center;
   align-items: center;
-  min-height: 34px;
-  padding: 4px 13px;
+  min-height: var(--ms-form-height, 44px);
+  padding: 8px 16px;
   border: 1px solid transparent;
   border-radius: 6px;
   color: var(--vp-c-text-2);
   font-size: 13px;
-  font-weight: 550;
+  font-weight: 600;
+  line-height: var(--ms-form-line-height, 20px);
   white-space: nowrap;
   cursor: pointer;
 }
@@ -455,7 +457,7 @@ function rightKind(row: DiffRow): 'equal' | 'add' | 'empty' {
   border-color: var(--tool-border);
   color: var(--vp-c-brand-1);
 }
-.diff-segment.compact button { min-height: 30px; padding: 3px 10px; }
+.diff-segment.compact button { min-height: var(--ms-form-compact-height, 32px); padding: 4px 12px; }
 .diff-input-grid {
   display: grid;
   grid-template-columns: repeat(2,minmax(0,1fr));
@@ -463,8 +465,8 @@ function rightKind(row: DiffRow): 'equal' | 'add' | 'empty' {
   min-width: 0;
 }
 .diff-field { display: flex; flex-direction: column; gap: 8px; min-width: 0; }
-.diff-field-header { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 6px 10px; }
-.diff-field-header label { display: inline-flex; align-items: center; gap: 7px; font-size: 14px; font-weight: 600; }
+.diff-field-header { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 6px 8px; min-height: var(--ms-form-compact-height, 32px); line-height: var(--ms-form-line-height, 20px); }
+.diff-field-header label { display: inline-flex; align-items: center; gap: 8px; font-size: 14px; font-weight: 600; }
 .diff-field-header > span { font-size: 12px; color: var(--vp-c-text-2); font-variant-numeric: tabular-nums; }
 .diff-field-header > span.over-limit, .diff-field-error { color: var(--vp-c-danger-1); }
 .diff-field-error { font-size: 13px; line-height: 1.5; }
@@ -472,17 +474,17 @@ function rightKind(row: DiffRow): 'equal' | 'add' | 'empty' {
 .diff-file-dot.old { background: var(--vp-c-text-3); }
 .diff-file-dot.new { background: var(--vp-c-brand-1); }
 .diff-editor {
-  height: 242px;
+  height: 260px;
   min-height: 150px;
   width: 100%;
   box-sizing: border-box;
   resize: vertical;
-  padding: 13px 14px;
+  padding: 14px;
   color: var(--vp-c-text-1);
   background: var(--tool-surface);
   border: 1px solid var(--tool-border);
-  border-radius: var(--ms-radius-md, 8px);
-  font: 13px/1.65 var(--vp-font-family-mono);
+  border-radius: var(--ms-form-radius, 8px);
+  font: 13px/1.7 var(--vp-font-family-mono);
   tab-size: 2;
 }
 .diff-editor::placeholder { color: var(--vp-c-text-3); }
@@ -493,19 +495,21 @@ function rightKind(row: DiffRow): 'equal' | 'add' | 'empty' {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  gap: 6px;
+  gap: 8px;
   border: 1px solid var(--tool-border);
   background: var(--tool-surface);
-  border-radius: var(--ms-radius-md, 8px);
+  border-radius: var(--ms-form-radius, 8px);
   color: var(--vp-c-text-1);
-  padding: 8px 13px;
-  min-height: 40px;
+  padding: 8px var(--ms-form-padding, 12px);
+  min-height: var(--ms-form-height, 44px);
   font-size: 13px;
   font-weight: 600;
+  line-height: var(--ms-form-line-height, 20px);
   white-space: nowrap;
   cursor: pointer;
   transition: background-color 150ms, border-color 150ms, color 150ms;
 }
+.diff-btn > svg { flex: none; }
 .diff-btn:hover:not(:disabled) { color: var(--vp-c-brand-1); border-color: var(--vp-c-brand-1); background: var(--vp-c-brand-soft); }
 .diff-btn.primary { color: var(--vp-button-brand-text); background: var(--vp-button-brand-bg); border-color: var(--vp-button-brand-border); }
 .diff-btn.primary:hover:not(:disabled) { color: var(--vp-button-brand-hover-text); background: var(--vp-button-brand-hover-bg); border-color: var(--vp-button-brand-hover-border); }
@@ -536,15 +540,15 @@ function rightKind(row: DiffRow): 'equal' | 'add' | 'empty' {
   border-bottom: 1px solid var(--tool-border);
   background: var(--tool-muted);
 }
-.diff-summary { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; }
+.diff-summary { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; min-width: 0; line-height: var(--ms-form-line-height, 20px); }
 .diff-summary h3 { font-size: 15px; font-weight: 650; }
 .diff-summary-counts { display: flex; flex-wrap: wrap; gap: 6px 10px; font-size: 12px; font-variant-numeric: tabular-nums; font-weight: 600; }
 .diff-added { color: var(--diff-add-text); }
 .diff-removed { color: var(--diff-remove-text); }
 .diff-changed { color: var(--vp-c-text-2); }
 .diff-identical { display: flex; align-items: center; gap: 5px; font-size: 13px; color: var(--diff-add-text); font-weight: 600; }
-.diff-view-controls { display: flex; align-items: center; flex-wrap: wrap; gap: 12px; }
-.diff-check { display: inline-flex; align-items: center; min-height: 34px; gap: 7px; font-size: 13px; color: var(--vp-c-text-2); cursor: pointer; white-space: nowrap; }
+.diff-view-controls { display: flex; align-items: center; flex-wrap: wrap; gap: 12px; min-width: 0; }
+.diff-check { display: inline-flex; align-items: center; min-height: var(--ms-form-compact-height, 32px); gap: 8px; font-size: 13px; line-height: var(--ms-form-line-height, 20px); color: var(--vp-c-text-2); cursor: pointer; white-space: nowrap; }
 .diff-check input { width: 16px; height: 16px; appearance: auto; accent-color: var(--vp-c-brand-1); }
 .diff-result-note { padding: 7px 15px; background: var(--tool-surface); border-bottom: 1px solid var(--tool-border); color: var(--vp-c-text-2); font-size: 12px; line-height: 1.6; }
 .diff-scroll { overflow: auto; overflow-anchor: none; max-height: min(650px, 72dvh); min-width: 0; }
@@ -577,7 +581,7 @@ function rightKind(row: DiffRow): 'equal' | 'add' | 'empty' {
   font-weight: 650;
 }
 .diff-table th small { margin-left: 6px; color: var(--vp-c-text-2); font-size: 12px; font-weight: 400; }
-.diff-table th .diff-file-dot { margin-inline-end: 7px; }
+.diff-table th .diff-file-dot { margin-inline-end: 8px; vertical-align: middle; }
 .diff-table.split thead th + th, .diff-divider { border-left: 1px solid var(--tool-border); }
 .diff-line-number {
   padding: 4px 8px 4px 3px;
@@ -638,11 +642,12 @@ function rightKind(row: DiffRow): 'equal' | 'add' | 'empty' {
   .diff-controls-spacer { display: none; }
   .diff-result-header, .diff-scroll-note { padding: 10px 12px; }
   .diff-view-controls { gap: 8px; }
+  .diff-segment.compact button, .diff-check { min-height: var(--ms-form-height, 44px); }
   .diff-scroll { max-height: 60dvh; }
   .diff-workspace.is-fullscreen .diff-scroll { max-height: 60dvh; }
 }
 @media (pointer: coarse) {
-  .diff-btn, .diff-segment button, .diff-segment.compact button, .diff-check { min-height: 44px; }
+  .diff-segment.compact button, .diff-check { min-height: var(--ms-form-height, 44px); }
 }
 @media (prefers-reduced-motion: reduce) {
   .diff-btn { transition: none; }

@@ -49,11 +49,11 @@ function openSearch() {
   display: flex;
   align-items: center;
   width: 100%;
-  min-height: 48px;
-  padding: 10px 14px;
-  gap: 10px;
+  min-height: calc(var(--ms-form-height, 44px) + 4px);
+  padding: 8px var(--ms-form-padding, 12px);
+  gap: 8px;
   border: 1px solid var(--ms-border);
-  border-radius: var(--ms-radius-md, 10px);
+  border-radius: var(--ms-form-radius, 8px);
   background: var(--ms-surface);
   text-align: left;
   color: var(--vp-c-text-2);
@@ -70,19 +70,20 @@ function openSearch() {
   flex: 1;
   min-width: 0;
   font-size: 14px;
-  line-height: 1.5;
+  line-height: var(--ms-form-line-height, 20px);
+  overflow-wrap: anywhere;
 }
 
 .home-search-trigger kbd {
   flex: none;
-  padding: 4px 7px;
+  padding: 2px 6px;
   border: 1px solid var(--ms-border);
   border-radius: 5px;
   background: var(--ms-surface-muted);
   font-family: var(--vp-font-family-base);
-  font-size: 11px;
+  font-size: 12px;
   font-weight: 500;
-  line-height: 1;
+  line-height: 16px;
   white-space: nowrap;
 }
 
@@ -108,7 +109,7 @@ function openSearch() {
   display: flex;
   align-items: center;
   flex-wrap: wrap;
-  gap: 10px;
+  gap: 8px;
   margin-top: 12px;
   color: var(--vp-c-text-2);
   font-size: var(--ms-font-caption, 13px);

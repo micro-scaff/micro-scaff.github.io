@@ -256,6 +256,7 @@ async function renderDiagram(): Promise<void> {
 onMounted(() => {
   canFullscreen.value = document.fullscreenEnabled;
   document.addEventListener("fullscreenchange", handleFullscreenChange);
+  window.addEventListener("resize", updateDragState);
   void renderDiagram();
 });
 
@@ -271,6 +272,7 @@ onBeforeUnmount(() => {
   componentRenderVersion += 1;
   dragState = undefined;
   document.removeEventListener("fullscreenchange", handleFullscreenChange);
+  window.removeEventListener("resize", updateDragState);
 });
 </script>
 
@@ -279,20 +281,21 @@ onBeforeUnmount(() => {
     ref="diagram"
     class="mermaid-diagram"
   >
-    <div class="mermaid-diagram__toolbar">
+    <div class="mermaid-diagram__toolbar" role="group" aria-label="图表操作">
       <button
         type="button"
-        :disabled="zoomLevel <= MIN_ZOOM"
+        class="mermaid-diagram__icon"
+        :disabled="rendering || !!errorMessage || zoomLevel <= MIN_ZOOM"
         aria-label="缩小图表"
         title="缩小"
         @click="setZoom(zoomLevel - ZOOM_STEP)"
       >
-        −
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" aria-hidden="true"><path d="M5 12h14" /></svg>
       </button>
       <button
         type="button"
         class="mermaid-diagram__zoom"
-        :disabled="zoomLevel === 1"
+        :disabled="rendering || !!errorMessage || zoomLevel === 1"
         aria-label="将图表缩放重置为 100%"
         title="重置缩放"
         @click="setZoom(1)"
@@ -301,12 +304,13 @@ onBeforeUnmount(() => {
       </button>
       <button
         type="button"
-        :disabled="zoomLevel >= MAX_ZOOM"
+        class="mermaid-diagram__icon"
+        :disabled="rendering || !!errorMessage || zoomLevel >= MAX_ZOOM"
         aria-label="放大图表"
         title="放大"
         @click="setZoom(zoomLevel + ZOOM_STEP)"
       >
-        +
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" aria-hidden="true"><path d="M5 12h14M12 5v14" /></svg>
       </button>
       <button
         v-if="canFullscreen"
@@ -322,6 +326,9 @@ onBeforeUnmount(() => {
     <div
       ref="viewport"
       class="mermaid-diagram__viewport"
+      role="region"
+      aria-label="Mermaid 图表，可滚动查看"
+      :tabindex="canDrag ? 0 : undefined"
       :class="{
         'is-pannable': canDrag,
         'is-dragging': isDragging
@@ -371,7 +378,7 @@ onBeforeUnmount(() => {
 
 .mermaid-diagram__toolbar {
   display: flex;
-  gap: 6px;
+  gap: 8px;
   align-items: center;
   flex-wrap: wrap;
   padding: 8px;
@@ -380,15 +387,20 @@ onBeforeUnmount(() => {
 }
 
 .mermaid-diagram__toolbar button {
-  min-width: 36px;
-  height: 36px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: var(--ms-form-compact-height, 32px);
+  min-height: var(--ms-form-compact-height, 32px);
   padding: 0 10px;
   border: 1px solid var(--ms-border);
-  border-radius: var(--ms-radius-sm);
+  border-radius: var(--ms-form-radius, 8px);
   color: var(--vp-c-text-1);
   background: var(--ms-surface);
   font: inherit;
   font-size: 13px;
+  line-height: var(--ms-form-line-height, 20px);
+  white-space: nowrap;
   cursor: pointer;
   transition: background-color var(--ms-motion-fast) ease, border-color var(--ms-motion-fast) ease;
 }
@@ -408,9 +420,12 @@ onBeforeUnmount(() => {
   cursor: not-allowed;
   opacity: 0.45;
 }
+.mermaid-diagram__toolbar .mermaid-diagram__icon {
+  padding-inline: 0;
+}
 
 .mermaid-diagram__zoom {
-  width: 64px;
+  min-width: 64px;
   font-variant-numeric: tabular-nums;
 }
 
@@ -422,6 +437,10 @@ onBeforeUnmount(() => {
   box-sizing: border-box;
   overflow: auto;
   padding: 20px;
+}
+.mermaid-diagram__viewport:focus-visible {
+  outline: 2px solid var(--vp-c-brand-1);
+  outline-offset: -2px;
 }
 
 .mermaid-diagram__viewport.is-pannable {
@@ -448,6 +467,7 @@ onBeforeUnmount(() => {
   display: grid;
   gap: 6px;
   color: var(--vp-c-danger-1);
+  overflow-wrap: anywhere;
 }
 
 .mermaid-diagram__canvas {
@@ -499,8 +519,12 @@ onBeforeUnmount(() => {
 
 @media (max-width: 639px) {
   .mermaid-diagram__toolbar button {
-    min-width: 44px;
-    height: 44px;
+    min-width: var(--ms-form-height, 44px);
+    min-height: var(--ms-form-height, 44px);
+  }
+
+  .mermaid-diagram__toolbar .mermaid-diagram__zoom {
+    min-width: 64px;
   }
 
   .mermaid-diagram__viewport {
