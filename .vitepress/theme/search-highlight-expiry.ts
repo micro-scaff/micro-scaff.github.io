@@ -4,9 +4,9 @@ const DURATION = 3000;
 export function createHighlightExpiry(clear: () => void) {
   let timer: ReturnType<typeof setTimeout> | undefined;
   return {
-    reset() {
+    reset(duration = DURATION) {
       if (timer !== undefined) clearTimeout(timer);
-      timer = setTimeout(() => { timer = undefined; clear(); }, DURATION);
+      timer = setTimeout(() => { timer = undefined; clear(); }, Math.max(0, duration));
     },
     cancel() {
       if (timer !== undefined) clearTimeout(timer);

@@ -46,6 +46,12 @@
   .Layout .VPNavBarMenuGroup > .button .text {
     line-height: 38px;
   }
+
+  /* 菜单外壳紧贴按钮，视觉间距放在壳内，避免 pointerleave 穿过空隙关闭菜单。 */
+  .Layout .VPNavBarMenuGroup > .menu {
+    top: 100%;
+    padding-top: 14px;
+  }
 }
 
 .Layout .VPNavBarMenuLink.active,

@@ -28,13 +28,6 @@ const entries = [
     section: "learn",
   },
   {
-    icon: "file",
-    title: "面试资料",
-    description: "技术面试、场景题和方案设计，帮助复习与自我评估。",
-    link: "/interview-files/AI-Agent%E5%89%8D%E7%AB%AF.html",
-    section: "interview-files",
-  },
-  {
     icon: "project",
     title: "项目实践",
     description: "从客户端到服务端，记录实际项目与部署方案。",

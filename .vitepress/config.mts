@@ -78,9 +78,12 @@ const config = async (): Promise<UserConfig<ThemeConfig>> => {
   applyMenuRules([
     dev,
     learn,
-    interview,
     project
   ], nav, sidebar);
+  // 暂时隐藏顶部入口，保留直接访问文章及搜索结果时的侧边栏。
+  if (interview?.nav.activeMatch) {
+    sidebar[interview.nav.activeMatch] = interview.menu;
+  }
 
   nav.push(
     { text: "文档中心", link: "/document-center/", activeMatch: "/document-center/" },

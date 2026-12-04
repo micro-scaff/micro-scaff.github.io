@@ -1,6 +1,7 @@
 import { nextTick, onMounted, onUnmounted, watch } from 'vue';
 import Mark from 'mark.js';
-import { onContentUpdated, useRoute } from 'vitepress';
+import { onContentUpdated, useData, useRoute, withBase } from 'vitepress';
+import { normalizeSearchPath } from './search-highlight-path';
 import { tokenizeDocumentation } from '../search';
 import { createHighlightExpiry } from './search-highlight-expiry';
 
@@ -8,21 +9,30 @@ const HIGHLIGHT_CLASS = 'search-result-match';
 /** Use the same compatible marker as VitePress search, scoped to the article. */
 export function useSearchHighlight() {
   const route = useRoute();
-  let pending: { pathname: string; query: string; sourcePageClass: string; crossPage: boolean } | null = null;
+  const { page } = useData();
+  let pending: { pathname: string; query: string; deadline: number; expiresAt?: number } | null = null;
   let frame: number | undefined;
+  let retry: ReturnType<typeof setTimeout> | undefined;
+  let activeRequest: NonNullable<typeof pending> | null = null;
+  let observer: MutationObserver | undefined;
   let activeMarker: InstanceType<typeof Mark> | null = null;
   const expiry = createHighlightExpiry(() => {
+    observer?.disconnect();
+    activeRequest = null;
     activeMarker?.unmark({ className: HIGHLIGHT_CLASS });
     activeMarker = null;
   });
 
   function applyPending() {
-    if (!pending || location.pathname !== pending.pathname) return;
+    if (!pending) return;
+    if (Date.now() > (pending.expiresAt ?? pending.deadline)) { pending = null; return; }
+    const request = pending;
+    const renderedPath = withBase('/' + page.value.relativePath);
+    if (normalizeSearchPath(location.pathname) !== request.pathname || normalizeSearchPath(renderedPath) !== request.pathname) return;
     const root = document.querySelector('.VPDoc .vp-doc');
-    if (!root || (pending.crossPage && root.className === pending.sourcePageClass)) return;
+    if (!root) return;
     const terms = [...new Set(tokenizeDocumentation(pending.query))];
-    pending = null;
-    if (!terms.length) return;
+    if (!terms.length) { pending = null; return; }
     const pattern = new RegExp(terms.sort((a, b) => b.length - a.length)
       .map(term => term.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('|'), 'giu');
     const marker = new Mark(root);
@@ -31,11 +41,43 @@ export function useSearchHighlight() {
       className: HIGHLIGHT_CLASS,
       exclude: ['script', 'style', 'button', '.header-anchor', '[aria-hidden="true"]'],
       done(count: number) {
-        if (activeMarker !== marker) return;
+        if (activeMarker !== marker || pending !== request) return;
         // Start the three seconds only after the matches are actually rendered.
-        if (count) expiry.reset();
-        else activeMarker = null;
+        if (count) {
+          pending = null;
+          request.expiresAt ??= Date.now() + 3000;
+          activeRequest = request;
+          expiry.reset(request.expiresAt - Date.now());
+          observer?.disconnect();
+          observer = new MutationObserver(() => {
+            if (!activeRequest || Date.now() >= activeRequest.expiresAt!) return;
+            const article = document.querySelector('.VPDoc .vp-doc');
+            if (article && !article.querySelector('mark.' + HIGHLIGHT_CLASS)) {
+              pending = activeRequest;
+              scheduleHighlight();
+            }
+          });
+          observer.observe(document.body, { childList: true, subtree: true });
+        } else {
+          activeMarker = null;
+          // An unmount/update hook can run before the new article text is mounted.
+          retry = setTimeout(scheduleHighlight, 50);
+        }
       }
+    });
+  }
+
+  function scheduleHighlight() {
+    if (!pending) return;
+    clearTimeout(retry);
+    if (frame !== undefined) cancelAnimationFrame(frame);
+    // Coalesce old-node unmount and new-node mount callbacks, then wait for paint.
+    void nextTick(() => {
+      if (!pending) return;
+      if (frame !== undefined) cancelAnimationFrame(frame);
+      frame = requestAnimationFrame(() => {
+        frame = requestAnimationFrame(() => { frame = undefined; applyPending(); });
+      });
     });
   }
 
@@ -46,10 +88,9 @@ export function useSearchHighlight() {
     const target = new URL(link.href, location.href);
     if (target.origin !== location.origin) return;
     expiry.cancel();
-    pending = { pathname: target.pathname, query, sourcePageClass: document.querySelector('.VPDoc .vp-doc')?.className || '', crossPage: target.pathname !== location.pathname };
+    pending = { pathname: normalizeSearchPath(target.pathname), query, deadline: Date.now() + 15000 };
     // Same-page hash jumps do not always trigger a content update.
-    if (frame !== undefined) cancelAnimationFrame(frame);
-    void nextTick(() => { frame = requestAnimationFrame(applyPending); });
+    scheduleHighlight();
   }
 
   function onClick(event: MouseEvent) {
@@ -66,8 +107,12 @@ export function useSearchHighlight() {
     if (link) queueResult(link);
   }
 
-  watch(() => route.path, () => expiry.cancel(), { flush: 'sync' });
-  onContentUpdated(() => { void nextTick(applyPending); });
+  watch(() => route.path, () => {
+    if (!activeRequest || normalizeSearchPath(route.path) !== activeRequest.pathname) expiry.cancel();
+    if (pending && normalizeSearchPath(route.path) !== pending.pathname) pending = null;
+    scheduleHighlight();
+  }, { flush: 'sync' });
+  onContentUpdated(scheduleHighlight);
   onMounted(() => {
     document.addEventListener('click', onClick, true);
     document.addEventListener('keydown', onKeydown, true);
@@ -76,6 +121,7 @@ export function useSearchHighlight() {
     document.removeEventListener('click', onClick, true);
     document.removeEventListener('keydown', onKeydown, true);
     if (frame !== undefined) cancelAnimationFrame(frame);
+    clearTimeout(retry);
     pending = null;
     expiry.cancel();
   });
