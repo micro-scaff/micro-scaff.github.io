@@ -99,7 +99,7 @@ export function writeDocumentCatalog(projectRoot) {
   const documentByKey = new Map(documents.map(doc => [normalizeDocumentUrl(doc.url), doc.url]));
   for (const doc of documents) doc.relatedUrls = extractRelatedUrls(contentsByUrl.get(doc.url), doc.url, documentByKey);
 
-  const featuredPaths = ['learn/Agent 智能体.md', 'learn/Webpack.md', 'micro-tools/packages-agent/skills.md', 'projects/flow-talk/server/docs/部署指南.md'];
+  const featuredPaths = ['learn/Agent 智能体.md', 'learn/Webpack.md', 'projects/flow-talk/server/docs/部署指南.md'];
   const visibleDocuments = documents.filter(isVisibleDocument);
   const featured = featuredPaths.map(relative => visibleDocuments.find(doc => doc.relative === relative)).filter(Boolean);
   const recent = visibleDocuments.filter(doc => doc.updated).sort((a, b) => Date.parse(b.updated) - Date.parse(a.updated) || a.relative.localeCompare(b.relative, 'zh-CN')).slice(0, 6);

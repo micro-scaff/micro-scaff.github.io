@@ -44,13 +44,6 @@ const copyConfigs = [
     file: /^packages-/
   },
   {
-    outDir: "src/micro-tools/packages-agent",
-    entry: "packages/micro-tools/packages-agent/skills",
-    copyFiles: true,
-    file: "README.md",
-    targetFileName: "skills.md"
-  },
-  {
     outDir: "src/learn",
     entry: "packages/learn",
     copyFiles: true,
