@@ -40,6 +40,8 @@ test('首页和独立功能页持久源码正确生成，保留真实分类和�
   }
 
   assert.equal((toolbox.match(/class="toolbox-nav-card"/g) || []).length, toolLabels.length, "每个工具应有一张入口卡片");
+  assert.match(toolbox, /id="tool-json-input"/, '默认工作区应随首屏一起渲染');
+  assert.match(toolbox, /id="tool-json-output"/);
   assert.ok(fs.existsSync(path.join(dist, "models", "efficientdet_lite2_int8.tflite")), "本地识别模型应随站点发布");
   assert.ok(!toolbox.includes("efficientdet_lite2_int8.tflite"), "首次打开工具箱不应预加载模型");
   assert.ok(fs.existsSync(path.join(dist, 'micro-scaff-mark.svg')));
@@ -47,6 +49,13 @@ test('首页和独立功能页持久源码正确生成，保留真实分类和�
   const example = JSON.parse(readHtml('toolbox-api-example.json'));
   assert.equal(example.success, true);
   assert.equal(example.data.name, 'Micro Scaff');
+});
+
+test('三个工具各自的 Worker 均随生产构建发布', () => {
+  const assets = fs.readdirSync(path.join(dist, 'assets'));
+  for (const tool of ['diff', 'regex', 'object-count']) {
+    assert.ok(assets.some(name => name.startsWith(`${tool}-worker-`) && name.endsWith('.js')), `${tool} 缺少 Worker 构建产物`);
+  }
 });
 
 test('真实文档路由均发布且不被新功能页混入目录', () => {
@@ -90,7 +99,14 @@ test('现有文章构建保留侧栏、搜索、阅读工具和章节导航', ()
 test('站内选择控件统一复用 UiSelect，静态页面保留可访问的选择入口', () => {
   const theme = path.resolve('.vitepress/theme');
   // 仅检查站内实际功能组件，文档中的原生 select 示例不受此约束。
-  for (const file of ['DeveloperToolbox.vue', 'DocumentCenter.vue', 'ReadingTools.vue', 'toolbox/NetworkLookup.vue', 'toolbox/TextWorkspace.vue', 'toolbox/HttpApiWorkspace.vue']) {
+  for (const file of [
+    'DocumentCenter.vue',
+    'ReadingTools.vue',
+    'toolbox/date/index.vue',
+    'toolbox/common/components/NetworkLookup.vue',
+    'toolbox/common/components/TextWorkspace.vue',
+    'toolbox/api/index.vue'
+  ]) {
     const source = fs.readFileSync(path.join(theme, file), 'utf8');
     assert.match(source, /import UiSelect from /, `${file} 应引入共享组件`);
     assert.match(source, /<UiSelect\b/, `${file} 应使用共享组件`);

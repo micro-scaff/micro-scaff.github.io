@@ -1,7 +1,7 @@
 /** 图片计数历史的轻量列表、完整记录和存储接口。 */
 import type {
   ICountSummary
-} from "../object-count.ts";
+} from "./utils/object-count.ts";
 
 /** 列表仅读取缩略图和摘要，时间使用 Unix 毫秒时间戳。 */
 interface ICountHistoryItem {

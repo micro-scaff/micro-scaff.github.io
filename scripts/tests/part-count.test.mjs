@@ -7,10 +7,10 @@ import assert from "node:assert/strict";
 import {
   detectAutomaticParts,
   detectParts
-} from "../../.vitepress/theme/toolbox/part-count.ts";
+} from "../../.vitepress/theme/toolbox/object-count/utils/part-count.ts";
 import {
   MAX_INDUSTRIAL_COUNT
-} from "../../.vitepress/theme/toolbox/object-count.ts";
+} from "../../.vitepress/theme/toolbox/object-count/utils/object-count.ts";
 
 /**
  * 创建无需浏览器依赖的白底像素图。

@@ -1,8 +1,8 @@
 /** 验证文本统计、批处理与输入限制。 */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { MAX_TEXT_LENGTH } from '../../.vitepress/theme/toolbox/utilities.ts';
-import { countText, defaultTextRules, processText, MAX_TEXT_SEPARATOR_LENGTH } from '../../.vitepress/theme/toolbox/text-tools.ts';
+import { MAX_TEXT_LENGTH } from '../../.vitepress/theme/toolbox/utils/text.ts';
+import { countText, defaultTextRules, processText, MAX_TEXT_SEPARATOR_LENGTH } from '../../.vitepress/theme/toolbox/common/utils/text-tools.ts';
 
 test('text statistics count Unicode code points and logical lines', () => {
   assert.deepEqual(countText(''), { characters: 0, lines: 0 });

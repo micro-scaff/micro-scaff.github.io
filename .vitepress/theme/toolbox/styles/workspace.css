@@ -1,0 +1,267 @@
+/** 工具箱内共享的编辑器、表单、按钮和响应式布局。 */
+.developer-toolbox .toolbox-edit-grid,
+.developer-toolbox .toolbox-color-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 20px;
+  align-items: start;
+  min-width: 0;
+}
+
+.developer-toolbox .toolbox-field {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+}
+
+.developer-toolbox .toolbox-field > label,
+.developer-toolbox .toolbox-field-label,
+.developer-toolbox .toolbox-field-header label,
+.developer-toolbox .toolbox-choice-row legend {
+  font-size: 14px;
+  font-weight: 600;
+}
+
+/* 并列编辑器使用同一标题行高度，复制按钮不会把输出编辑器向下撑。 */
+.developer-toolbox .toolbox-field-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  min-height: var(--ms-form-compact-height);
+  line-height: var(--ms-form-line-height);
+  gap: 8px;
+}
+
+.developer-toolbox .toolbox-field-header > span:not(.toolbox-field-label) {
+  flex-shrink: 0;
+  font-variant-numeric: tabular-nums;
+  font-size: 12px;
+  color: var(--vp-c-text-2);
+}
+
+.developer-toolbox .toolbox-editor,
+.developer-toolbox .toolbox-input,
+.developer-toolbox .toolbox-matches {
+  border: 1px solid var(--tool-border);
+  border-radius: var(--ms-form-radius);
+  box-sizing: border-box;
+  background-color: var(--tool-surface);
+  width: 100%;
+  min-width: 0;
+  color: var(--vp-c-text-1);
+}
+
+.developer-toolbox .toolbox-editor {
+  display: block;
+  padding: 14px;
+  height: 260px;
+  min-height: 260px;
+  line-height: 1.7;
+  overflow: auto;
+  font-family: var(--vp-font-family-mono);
+  font-size: 13px;
+  resize: vertical;
+}
+
+.developer-toolbox .toolbox-output,
+.developer-toolbox .toolbox-matches {
+  background: var(--tool-muted);
+}
+
+.developer-toolbox .toolbox-input {
+  padding: 8px var(--ms-form-padding);
+  min-height: var(--ms-form-height);
+  line-height: var(--ms-form-line-height);
+  font-size: 14px;
+}
+
+.developer-toolbox .toolbox-input.mono {
+  font-family: var(--vp-font-family-mono);
+}
+
+.developer-toolbox .toolbox-input::placeholder,
+.developer-toolbox .toolbox-editor::placeholder {
+  opacity: 0.8;
+  color: var(--vp-c-text-2);
+}
+
+.developer-toolbox .toolbox-controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  margin-top: 16px;
+  gap: 8px;
+}
+
+.developer-toolbox .toolbox-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 8px var(--ms-form-padding);
+  border: 1px solid var(--tool-border);
+  border-radius: var(--ms-form-radius);
+  box-sizing: border-box;
+  background: var(--tool-surface);
+  min-height: var(--ms-form-height);
+  line-height: var(--ms-form-line-height);
+  cursor: pointer;
+  font-size: 13px;
+  font-weight: 600;
+  white-space: nowrap;
+  color: var(--vp-c-text-1);
+  transition:
+    background-color 150ms,
+    color 150ms,
+    border-color 150ms;
+  gap: 6px;
+}
+
+.developer-toolbox .toolbox-btn:hover:not(:disabled) {
+  border-color: var(--vp-c-brand-1);
+  background: var(--vp-c-brand-soft);
+  color: var(--vp-c-brand-1);
+}
+
+.developer-toolbox .toolbox-btn.primary {
+  border-color: transparent;
+  background: var(--vp-button-brand-bg, #4f46e5);
+  color: var(--vp-button-brand-text, #fff);
+}
+
+.developer-toolbox .toolbox-btn.primary:hover:not(:disabled) {
+  border-color: transparent;
+  background: var(--vp-button-brand-hover-bg, #4338ca);
+  color: var(--vp-button-brand-hover-text, #fff);
+}
+
+.developer-toolbox .toolbox-btn.ghost {
+  border-color: transparent;
+  background: transparent;
+  color: var(--vp-c-text-2);
+}
+
+.developer-toolbox .toolbox-btn.small {
+  padding: 5px var(--ms-form-padding);
+  min-height: var(--ms-form-compact-height);
+  font-size: 12px;
+}
+
+.developer-toolbox .toolbox-btn:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.developer-toolbox .toolbox-btn:focus-visible,
+.developer-toolbox .toolbox-nav-card:focus-visible,
+.developer-toolbox .toolbox-input:focus-visible,
+.developer-toolbox .toolbox-editor:focus-visible,
+.developer-toolbox .toolbox-choice-row input:focus-visible {
+  outline: 2px solid var(--vp-c-brand-1);
+  outline-offset: 2px;
+}
+
+.developer-toolbox .toolbox-spacer {
+  flex: 1;
+}
+
+.developer-toolbox .toolbox-hint {
+  margin-top: 14px;
+  line-height: 1.7;
+  font-size: 12px;
+  color: var(--vp-c-text-2);
+}
+
+.developer-toolbox .toolbox-field > .toolbox-hint {
+  margin: 0;
+}
+
+.developer-toolbox .toolbox-empty {
+  padding: 20px;
+  line-height: 1.7;
+  font-size: 13px;
+  text-align: center;
+  color: var(--vp-c-text-2);
+}
+
+.developer-toolbox .toolbox-choice-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  margin: 0 0 16px;
+  padding: 0;
+  border: 0;
+  min-width: 0;
+  gap: 8px 16px;
+}
+
+.developer-toolbox .toolbox-choice-row legend {
+  margin-bottom: 7px;
+  padding: 0;
+}
+
+.developer-toolbox .toolbox-choice-row label {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: var(--ms-form-height);
+  cursor: pointer;
+  font-size: 13px;
+  color: var(--vp-c-text-2);
+}
+
+.developer-toolbox .toolbox-choice-row input {
+  width: 16px;
+  height: 16px;
+  appearance: auto;
+  accent-color: var(--vp-c-brand-1);
+  cursor: pointer;
+}
+
+.developer-toolbox .toolbox-choice-row code {
+  font-family: var(--vp-font-family-mono);
+  font-weight: 600;
+  color: var(--vp-c-text-1);
+}
+
+@media (max-width: 640px) {
+  .developer-toolbox .toolbox-field-header {
+    min-height: var(--ms-form-height);
+  }
+
+  .developer-toolbox .toolbox-input,
+  .developer-toolbox .toolbox-editor {
+    font-size: 16px;
+  }
+
+  .developer-toolbox .toolbox-edit-grid,
+  .developer-toolbox .toolbox-color-grid {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 14px;
+  }
+
+  .developer-toolbox .toolbox-editor,
+  .developer-toolbox .toolbox-matches {
+    height: 190px;
+    min-height: 190px;
+  }
+
+  .developer-toolbox .toolbox-btn.small {
+    min-height: var(--ms-form-height);
+  }
+
+  .developer-toolbox .toolbox-controls {
+    gap: 8px;
+  }
+
+  .developer-toolbox .toolbox-spacer {
+    display: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .developer-toolbox .toolbox-nav-card,
+  .developer-toolbox .toolbox-btn {
+    transition: none;
+  }
+}

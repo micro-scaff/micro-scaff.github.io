@@ -6,12 +6,12 @@ import assert from "node:assert/strict";
 
 import {
   summarizeBoxes
-} from "../../.vitepress/theme/toolbox/object-count.ts";
+} from "../../.vitepress/theme/toolbox/object-count/utils/object-count.ts";
 import {
   createHistoryRecord,
   formatHistoryTime,
   saveWithRotation
-} from "../../.vitepress/theme/toolbox/object-count/history-service.ts";
+} from "../../.vitepress/theme/toolbox/object-count/utils/history-service.ts";
 
 const fileName = "零件盘.jpg";
 

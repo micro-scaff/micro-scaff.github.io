@@ -6,7 +6,7 @@ import {
   MAX_URL_PARAMS,
   parseUrlQuery,
   buildUrlQuery
-} from '../../.vitepress/theme/toolbox/url-query.ts';
+} from '../../.vitepress/theme/toolbox/utils/url-query.ts';
 
 test('full URLs preserve their raw base, fragment, and ordered repeated parameters', () => {
   const input = 'HTTPS://Example.COM:443/api/../list?q=%E4%B8%AD%E6%96%87+test&tag=a&tag=b&empty=&=value&flag#tab%20one';

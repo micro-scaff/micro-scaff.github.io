@@ -13,6 +13,14 @@
 
 独立功能页源码位于 `pages/`，组件和主题位于 `.vitepress/theme/`。构建时自动复制页面，不必修改 `packages/` 内的原始文档。
 
+### 工具箱目录
+
+`.vitepress/theme/DeveloperToolbox.vue` 负责卡片导航、地址同步和工作区切换。每个主工具在 `.vitepress/theme/toolbox/<工具标识>/index.vue` 提供入口，目录名与地址中的 `tool` 参数一致。子工具归入各自主工具，例如 URL 参数编辑在 `encoding/components/`，IP、DNS 和文本处理在 `common/components/`。
+
+- 工具内部按需设置 `components/`、`utils/` 和 `workers/`，分别存放专用组件、处理函数和后台线程。
+- 多个工具共用的组件和函数放在 `toolbox/components/` 与 `toolbox/utils/`。全屏与操作提示放在 `toolbox/composables/`，公共样式放在 `toolbox/styles/`。
+- 新增主工具时，在 `toolbox/config/tools.ts` 登记卡片并在 `DeveloperToolbox.vue` 挂载工作区。路由从卡片配置读取有效的主工具标识。
+
 ### 图片物体计数
 
 历史记录按最近识别时间倒序显示本地年月日时分秒、个数和缩略图，每次读取 20 条。点击记录可直接查看当时的图片和标记。「重新识别」会更新同一条记录。识别到 0 个也会保存，识别失败不会写入。

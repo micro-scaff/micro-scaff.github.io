@@ -6,10 +6,10 @@ import assert from "node:assert/strict";
 
 import {
   detectCircles
-} from "../../.vitepress/theme/toolbox/circle-count.ts";
+} from "../../.vitepress/theme/toolbox/object-count/utils/circle-count.ts";
 import {
   MAX_INDUSTRIAL_COUNT
-} from "../../.vitepress/theme/toolbox/object-count.ts";
+} from "../../.vitepress/theme/toolbox/object-count/utils/object-count.ts";
 
 /**
  * 构造透明底的 RGBA 图像。

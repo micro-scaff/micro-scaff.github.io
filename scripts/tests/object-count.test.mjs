@@ -10,7 +10,7 @@ import {
   fitModelFrame,
   MAX_IMAGE_MB,
   validateImages
-} from "../../.vitepress/theme/toolbox/object-count.ts";
+} from "../../.vitepress/theme/toolbox/object-count/utils/object-count.ts";
 
 /**
  * 构造单张图片的文件列表，只提供校验需要的元数据。

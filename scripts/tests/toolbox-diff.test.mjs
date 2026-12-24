@@ -1,7 +1,7 @@
 /** 验证文本和结构化数据的差异对比。 */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { compareDiff, MAX_DIFF_LENGTH, MAX_DIFF_LINES } from '../../.vitepress/theme/toolbox/diff.ts';
+import { compareDiff, MAX_DIFF_LENGTH, MAX_DIFF_LINES } from '../../.vitepress/theme/toolbox/diff/utils/diff.ts';
 
 const sides = result => [
   result.rows.filter(row => row.left).map(row => row.left.text),

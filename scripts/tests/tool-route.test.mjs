@@ -1,7 +1,20 @@
 /** 验证工具箱展示模式、主标签、子标签和其他地址参数的解析及切换。 */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { readToolRoute, readToolView, writeToolRoute } from '../../.vitepress/theme/toolbox/tool-route.ts';
+import { statSync } from 'node:fs';
+import { tools } from '../../.vitepress/theme/toolbox/config/tools.ts';
+import { readToolRoute, readToolView, writeToolRoute } from '../../.vitepress/theme/toolbox/utils/tool-route.ts';
+
+test('每个主工具都有唯一的地址标识和同名目录入口', () => {
+  const ids = new Set();
+  for (const { id } of tools) {
+    assert.ok(!ids.has(id), `工具标识重复 ${id}`);
+    ids.add(id);
+    const entry = new URL(`../../.vitepress/theme/toolbox/${id}/index.vue`, import.meta.url);
+    assert.ok(statSync(entry).isFile(), `${id} 缺少工作区入口`);
+    assert.equal(readToolRoute(`https://example.com/developer-tools/?tool=${id}`).tool, id);
+  }
+});
 
 test("独立展示需显式指定，未指定或未知模式均使用工具箱", () => {
   assert.equal(readToolView(""), "toolbox");

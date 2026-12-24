@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import {
   API_METHODS, MAX_API_BODY_BYTES, MAX_API_ROWS, MAX_API_URL_LENGTH,
   apiMethodAllowsBody, buildApiRequest, sendApiRequest, formatApiResponse
-} from '../../.vitepress/theme/toolbox/api-request.ts';
+} from '../../.vitepress/theme/toolbox/api/utils/api-request.ts';
 
 const fixture = 'https://example.com/api/items';
 const defaultRequest = () => buildApiRequest({ url: fixture });

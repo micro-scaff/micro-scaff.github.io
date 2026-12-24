@@ -5,8 +5,8 @@ import {
   DRAFT_STORAGE_KEY, MAX_DRAFTS, MAX_DRAFT_NAME_LENGTH,
   emptyDraftState, loadDraftState, saveDraftState, createDraft,
   upsertDraft, removeDraft, markdownFilename
-} from '../../.vitepress/theme/toolbox/markdown-drafts.ts';
-import { MAX_MARKDOWN_LENGTH } from '../../.vitepress/theme/toolbox/utilities.ts';
+} from '../../.vitepress/theme/toolbox/markdown/utils/markdown-drafts.ts';
+import { MAX_MARKDOWN_LENGTH } from '../../.vitepress/theme/toolbox/markdown/utils/limits.ts';
 
 function storage(initial = null) {
   let value = initial;

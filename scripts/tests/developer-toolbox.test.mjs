@@ -3,12 +3,14 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { createSSRApp, h } from 'vue';
 import { renderToString } from 'vue/server-renderer';
-import {
-  transformJson, dateFromTimestamp, dateFromText, describeDate, formatDateInput,
-  convertColor, transformEncoding, MAX_TEXT_LENGTH
-} from '../../.vitepress/theme/toolbox/utilities.ts';
-import { matchRegex, highlightRegex, MAX_REGEX_RESULTS, MAX_REGEX_PATTERN } from '../../.vitepress/theme/toolbox/regex.ts';
-import { renderMarkdown } from '../../.vitepress/theme/toolbox/safe-markdown.ts';
+import { transformJson } from '../../.vitepress/theme/toolbox/json/utils/json.ts';
+import { dateFromTimestamp, dateFromText, describeDate } from '../../.vitepress/theme/toolbox/date/utils/date.ts';
+import { formatDateInput } from '../../.vitepress/theme/toolbox/utils/date.ts';
+import { convertColor } from '../../.vitepress/theme/toolbox/color/utils/color.ts';
+import { transformEncoding } from '../../.vitepress/theme/toolbox/encoding/utils/encoding.ts';
+import { MAX_TEXT_LENGTH } from '../../.vitepress/theme/toolbox/utils/text.ts';
+import { matchRegex, highlightRegex, MAX_REGEX_RESULTS, MAX_REGEX_PATTERN } from '../../.vitepress/theme/toolbox/regex/utils/regex.ts';
+import { renderMarkdown } from '../../.vitepress/theme/toolbox/markdown/utils/safe-markdown.ts';
 
 test('JSON format, compress and validate handle objects, scalars and invalid input', () => {
   assert.equal(transformJson('{"a":1,"b":[true,null]}', 'format'), '{\n  "a": 1,\n  "b": [\n    true,\n    null\n  ]\n}');
