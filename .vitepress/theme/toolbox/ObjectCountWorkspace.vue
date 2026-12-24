@@ -48,7 +48,7 @@ const camera = ref<HTMLInputElement>();
 
 const preview = ref<HTMLCanvasElement>();
 
-const totals = ref<HTMLDivElement>();
+const photoActions = ref<HTMLDivElement>();
 
 const historyPanel = ref<InstanceType<typeof ObjectCountHistory>>();
 
@@ -380,9 +380,9 @@ async function openHistory(recordId: string): Promise<void> {
     summary.value = record.result;
     await nextTick();
 
+    // 从历史列表回看时，让操作栏、总数和图片依次出现在固定导航下方。
     if (currentRecord.value === record) {
-      // 手机端总数位于图片上方，直接定位画布会被工具箱的固定导航挡住。
-      totals.value?.scrollIntoView({
+      photoActions.value?.scrollIntoView({
         block: "nearest"
       });
     }
@@ -507,6 +507,7 @@ function chooseImage(event: Event): void {
     />
     <div
       v-if="photo"
+      ref="photoActions"
       class="photo-actions"
     >
       <strong :title="photo.name">
@@ -634,7 +635,6 @@ function chooseImage(event: Event): void {
           aria-label="识别结果"
         >
           <div
-            ref="totals"
             class="totals"
             role="status"
           >
@@ -801,6 +801,14 @@ button:focus-visible, input:focus-visible {
   gap: 10px;
 }
 
+.photo-actions {
+  scroll-margin-top: calc(var(--vp-nav-height, 64px) + 8px);
+}
+
+:global(html.ms-toolbox-standalone .object-counter .photo-actions) {
+  scroll-margin-top: 12px;
+}
+
 .photo-actions strong {
   flex: 1;
   min-width: 0;
@@ -927,7 +935,6 @@ canvas {
 .totals {
   gap: 6px;
   color: var(--vp-c-text-2);
-  scroll-margin-top: calc(var(--vp-nav-height, 64px) + 12px);
 }
 
 .totals strong {
