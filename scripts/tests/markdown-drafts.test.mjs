@@ -1,11 +1,12 @@
+/** 验证 Markdown 草稿的本地存储和容量限制。 */
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import {
   DRAFT_STORAGE_KEY, MAX_DRAFTS, MAX_DRAFT_NAME_LENGTH,
   emptyDraftState, loadDraftState, saveDraftState, createDraft,
   upsertDraft, removeDraft, markdownFilename
-} from '../../.vitepress/theme/toolbox/markdown-drafts.mjs';
-import { MAX_MARKDOWN_LENGTH } from '../../.vitepress/theme/toolbox/utilities.mjs';
+} from '../../.vitepress/theme/toolbox/markdown-drafts.ts';
+import { MAX_MARKDOWN_LENGTH } from '../../.vitepress/theme/toolbox/utilities.ts';
 
 function storage(initial = null) {
   let value = initial;

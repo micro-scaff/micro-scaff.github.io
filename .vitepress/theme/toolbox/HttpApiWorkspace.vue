@@ -3,15 +3,17 @@
 import { computed, nextTick, onBeforeUnmount, ref } from 'vue';
 import { withBase } from 'vitepress';
 import UiSelect from '../UiSelect.vue';
+import type { IApiInputError, IApiRequest, IApiResponse, TApiBodyFormat, TApiField, TApiMethod } from './api-request.ts';
+import type { IQueryParam } from './url-query.ts';
 import {
   API_METHODS, API_TIMEOUT_OPTIONS, MAX_API_URL_LENGTH, MAX_API_ROWS,
   MAX_API_KEY_LENGTH, MAX_API_VALUE_LENGTH, MAX_API_BODY_BYTES, MAX_API_RESPONSE_BYTES,
   apiMethodAllowsBody, buildApiRequest, sendApiRequest, formatApiResponse
-} from './api-request.mjs';
+} from './api-request.ts';
 
 const emit = defineEmits<{ copy: [value: string] }>();
-type Row = { id: number; key: string; value: string };
-type RequestTab = 'params' | 'headers' | 'body';
+type Row = IQueryParam & { id: number };
+type RequestTab = Exclude<TApiField, 'url'>;
 const methodOptions = API_METHODS.map(value => ({ value, label: value }));
 const timeoutOptions = API_TIMEOUT_OPTIONS.map(value => ({ value, label: `${value / 1000} 秒` }));
 const bodyFormatOptions = [
@@ -21,11 +23,11 @@ const bodyFormatOptions = [
 ] as const;
 let rowId = 0;
 function newRow(): Row { return { id: ++rowId, key: '', value: '' }; }
-const method = ref('GET');
+const method = ref<TApiMethod>('GET');
 const url = ref('');
 const params = ref<Row[]>([newRow()]);
 const headers = ref<Row[]>([newRow()]);
-const bodyFormat = ref<'none' | 'json' | 'text'>('none');
+const bodyFormat = ref<TApiBodyFormat>('none');
 const body = ref('');
 const timeoutMs = ref(30_000);
 const requestTab = ref<RequestTab>('params');
@@ -33,7 +35,7 @@ const responseTab = ref<'body' | 'headers'>('body');
 const responseMode = ref<'pretty' | 'raw'>('pretty');
 const busy = ref(false);
 const submittedMethod = ref('');
-const response = ref<Awaited<ReturnType<typeof sendApiRequest>> | null>(null);
+const response = ref<IApiResponse | null>(null);
 const requestError = ref('');
 const errorField = ref('');
 const errorRow = ref<number | null>(null);
@@ -108,14 +110,14 @@ function sample() {
 async function send() {
   if (busy.value) return;
   clearFeedback();
-  let request: ReturnType<typeof buildApiRequest>;
+  let request: IApiRequest;
   try {
     request = buildApiRequest({ url: url.value, method: method.value, params: params.value, headers: headers.value, bodyFormat: bodyFormat.value, body: body.value }, { pageProtocol: window.location.protocol });
   } catch (error) {
     // 本次请求因配置无效未发送，不应把上次成功响应误显示为本次结果。
     response.value = null;
     submittedMethod.value = '';
-    const invalid = error as Error & { field?: string; rowIndex?: number };
+    const invalid = error as IApiInputError;
     requestError.value = invalid.message || '请检查请求配置。';
     errorField.value = invalid.field || 'url';
     errorRow.value = invalid.rowIndex ?? null;

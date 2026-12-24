@@ -1,9 +1,10 @@
+/** 验证接口请求参数、请求构造及响应处理。 */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
   API_METHODS, MAX_API_BODY_BYTES, MAX_API_ROWS, MAX_API_URL_LENGTH,
   apiMethodAllowsBody, buildApiRequest, sendApiRequest, formatApiResponse
-} from '../../.vitepress/theme/toolbox/api-request.mjs';
+} from '../../.vitepress/theme/toolbox/api-request.ts';
 
 const fixture = 'https://example.com/api/items';
 const defaultRequest = () => buildApiRequest({ url: fixture });

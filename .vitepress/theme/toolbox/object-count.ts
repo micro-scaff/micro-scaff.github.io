@@ -1,0 +1,329 @@
+/** 校验和缩放本地图片，将像素框转换为可随预览缩放的标记和分类统计。 */
+
+import type {
+  Detection
+} from "@mediapipe/tasks-vision";
+
+/** 预览坐标相对原图的百分比，避免窗口缩放时重新计算。 */
+interface IRegion {
+  left: number;
+  top: number;
+  width: number;
+  height: number;
+}
+
+interface ICountBox extends IRegion {
+  label: string;
+  score: number;
+  round?: boolean;
+}
+
+interface IImageSize {
+  width: number;
+  height: number;
+}
+
+interface IModelFrame extends IImageSize {
+  x: number;
+  y: number;
+}
+
+interface ICountSummary {
+  boxes: ICountBox[];
+  groups: {
+    label: string;
+    count: number;
+  }[];
+}
+
+const IMAGE_TYPES = [
+  "image/jpeg",
+  "image/png",
+  "image/webp"
+];
+
+const MAX_IMAGE_MB = 20;
+
+const MAX_INDUSTRIAL_COUNT = 500;
+
+const APPEARANCE_SIZE = 900;
+
+const MIN_CONFIDENCE = 40;
+
+const MODEL_SIZE = 448;
+
+// 模型内嵌的 COCO 标签有空位，使用英文名称映射，避免把数组下标当作类别编号。
+const labels = new Map(Object.entries({
+  person: "人",
+  bicycle: "自行车",
+  car: "汽车",
+  motorcycle: "摩托车",
+  airplane: "飞机",
+  bus: "公交车",
+  train: "火车",
+  truck: "卡车",
+  boat: "船",
+  "traffic light": "交通信号灯",
+  "fire hydrant": "消防栓",
+  "stop sign": "停车标志",
+  "parking meter": "停车计时器",
+  bench: "长椅",
+  bird: "鸟",
+  cat: "猫",
+  dog: "狗",
+  horse: "马",
+  sheep: "羊",
+  cow: "牛",
+  elephant: "大象",
+  bear: "熊",
+  zebra: "斑马",
+  giraffe: "长颈鹿",
+  backpack: "背包",
+  umbrella: "伞",
+  handbag: "手提包",
+  tie: "领带",
+  suitcase: "行李箱",
+  frisbee: "飞盘",
+  skis: "双板滑雪板",
+  snowboard: "单板滑雪板",
+  "sports ball": "球",
+  kite: "风筝",
+  "baseball bat": "棒球棒",
+  "baseball glove": "棒球手套",
+  skateboard: "滑板",
+  surfboard: "冲浪板",
+  "tennis racket": "网球拍",
+  bottle: "瓶子",
+  "wine glass": "高脚杯",
+  cup: "杯子",
+  fork: "叉子",
+  knife: "刀",
+  spoon: "勺子",
+  bowl: "碗",
+  banana: "香蕉",
+  apple: "苹果",
+  sandwich: "三明治",
+  orange: "橙子",
+  broccoli: "西兰花",
+  carrot: "胡萝卜",
+  "hot dog": "热狗",
+  pizza: "披萨",
+  donut: "甜甜圈",
+  cake: "蛋糕",
+  chair: "椅子",
+  couch: "沙发",
+  "potted plant": "盆栽",
+  bed: "床",
+  "dining table": "餐桌",
+  toilet: "马桶",
+  tv: "电视",
+  laptop: "笔记本电脑",
+  mouse: "鼠标",
+  remote: "遥控器",
+  keyboard: "键盘",
+  "cell phone": "手机",
+  microwave: "微波炉",
+  oven: "烤箱",
+  toaster: "烤面包机",
+  sink: "水槽",
+  refrigerator: "冰箱",
+  book: "书",
+  clock: "时钟",
+  vase: "花瓶",
+  scissors: "剪刀",
+  "teddy bear": "玩具熊",
+  "hair drier": "吹风机",
+  toothbrush: "牙刷"
+}));
+
+/**
+ * 将 RGBA 图像叠在白底上，提取用于圆形检测的亮度。
+ * @param image 输入图片的像素数据。
+ * @returns 按行排列的亮度数组，各像素的取值范围为 0 到 255。
+ */
+export function getGrayscale(image: ImageData): Float32Array {
+  const {
+    width, height, data
+  } = image;
+
+  const gray = new Float32Array(width * height);
+
+  for (let i = 0; i < gray.length; i++) {
+    const base = i * 4;
+
+    const light = (data[base] + data[base + 1] * 2 + data[base + 2]) / 4;
+
+    gray[i] = 255 - (255 - light) * data[base + 3] / 255;
+  }
+
+  return gray;
+}
+
+/**
+ * 在解码和加载模型前检查所选文件。
+ * @param {FileList | File[]} files 文件选择框或拖放事件提供的文件列表。
+ * @returns {string} 校验失败的原因，通过时返回空字符串。
+ */
+export function validateImages(files: FileList | readonly File[]): string {
+  if (files.length !== 1) {
+    return "请一次选择一张图片。";
+  }
+
+  const [
+    file
+  ] = files;
+
+  if (!IMAGE_TYPES.includes(file.type)) {
+    return "请选择 JPG、PNG 或 WebP 图片。";
+  }
+
+  if (file.size === 0) {
+    return "图片文件为空，请重新选择。";
+  }
+
+  if (file.size > MAX_IMAGE_MB * 1024 * 1024) {
+    return `图片不能超过 ${MAX_IMAGE_MB} MB。`;
+  }
+
+  return "";
+}
+
+/**
+ * 限制图片最长边并保持比例，小图不放大，极窄图片至少保留一个像素。
+ * @param source 原始图片或画布的像素尺寸。
+ * @param source.width 原图宽度，单位为像素。
+ * @param source.height 原图高度，单位为像素。
+ * @param maxSide 缩放后的最长边上限，单位为像素。
+ * @returns 预览或计数画布使用的整数尺寸。
+ */
+export function fitImageSize(source: IImageSize, maxSide: number): IImageSize {
+  const scale = Math.min(1, maxSide / Math.max(source.width, source.height));
+
+  return {
+    width: Math.max(1, Math.round(source.width * scale)),
+    height: Math.max(1, Math.round(source.height * scale))
+  };
+}
+
+/**
+ * 等比缩放至模型的方形输入区，标记图像实际占用的区域，避免横图和竖图变形。
+ * @param {number} width 预览宽度，单位为像素。
+ * @param {number} height 预览高度，单位为像素。
+ * @returns 图片在模型输入中的左上角位置和宽高，单位为像素。
+ */
+export function fitModelFrame(width: number, height: number): IModelFrame {
+  const scale = MODEL_SIZE / Math.max(width, height);
+
+  const w = Math.max(1, Math.round(width * scale));
+
+  const h = Math.max(1, Math.round(height * scale));
+
+  return {
+    x: Math.round((MODEL_SIZE - w) / 2),
+    y: Math.round((MODEL_SIZE - h) / 2),
+    width: w,
+    height: h
+  };
+}
+
+/**
+ * 每个检测框只统计得分最高的类别。去掉补边并裁剪越界部分，排除没有有效区域的框。
+ * @param {import('@mediapipe/tasks-vision').Detection[]} detections 模型已去重的物体检测结果。
+ * @param {ReturnType<typeof fitModelFrame>} frame 输入中原图所在的区域。
+ * @param {number} confidence 最低置信度百分比。
+ * @returns 通过筛选的百分比坐标框和按数量降序排列的类别列表。
+ */
+export function countObjects(detections: readonly Detection[], frame: IModelFrame, confidence: number): ICountSummary {
+  const {
+    width, height, x, y
+  } = frame;
+
+  const boxes: ICountBox[] = [];
+
+  for (const {
+    categories, boundingBox
+  } of detections) {
+    const [
+      category
+    ] = categories;
+
+    if (!category || !boundingBox || !Number.isFinite(category.score) || category.score < confidence / 100) {
+      continue;
+    }
+
+    const label = labels.get(category.categoryName);
+
+    if (!label) {
+      continue;
+    }
+
+    const {
+      originX, originY, width: w, height: h
+    } = boundingBox;
+
+    const left = Math.max(0, originX - x);
+
+    const top = Math.max(0, originY - y);
+
+    const right = Math.min(width, originX + w - x);
+
+    const bottom = Math.min(height, originY + h - y);
+
+    if (!(right > left && bottom > top)) {
+      continue;
+    }
+
+    boxes.push({
+      label,
+      score: Math.round(category.score * 100),
+      left: left / width * 100,
+      top: top / height * 100,
+      width: (right - left) / width * 100,
+      height: (bottom - top) / height * 100
+    });
+  }
+
+  return summarizeBoxes(boxes);
+}
+
+/**
+ * 按显示名称合并同类物体，再按数量从多到少排序。
+ * @param boxes 已经筛选的识别框。
+ * @returns 预览标记和各类别的数量。
+ */
+export function summarizeBoxes(boxes: ICountBox[]): ICountSummary {
+  const counts = new Map<string, number>();
+
+  for (const {
+    label
+  } of boxes) {
+    counts.set(label, (counts.get(label) ?? 0) + 1);
+  }
+
+  const groups = Array.from(counts, ([
+    label,
+    count
+  ]) => {
+    return {
+      label,
+      count
+    };
+  });
+
+  groups.sort((a, b) => {
+    return b.count - a.count;
+  });
+
+  return {
+    boxes,
+    groups
+  };
+}
+
+export {
+  APPEARANCE_SIZE, IMAGE_TYPES, MAX_IMAGE_MB, MAX_INDUSTRIAL_COUNT, MIN_CONFIDENCE, MODEL_SIZE
+};
+
+export type {
+  ICountBox, IRegion, ICountSummary
+};

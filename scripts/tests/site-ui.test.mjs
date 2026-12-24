@@ -1,3 +1,4 @@
+/** 根据构建产物验证站点入口、工具卡片、文档目录和阅读界面。 */
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -20,8 +21,27 @@ test('首页和独立功能页持久源码正确生成，保留真实分类和�
   assert.match(center, /全部文档/);
   assert.ok(!center.includes('class="VPSidebar"'), '独立文档中心不应显示文章侧栏');
   const toolbox = readHtml('developer-tools', 'index.html');
-  for (const label of ['JSON 格式化', 'JSON / 代码对比', '日期时间', '颜色转换', '编码与 URL', '正则测试', 'Markdown 预览', '常用工具集', '接口请求']) assert.ok(toolbox.includes(label), label);
-  assert.equal((toolbox.match(/class="toolbox-nav-card"/g) || []).length, 9, '工具箱应展示九个工具入口');
+
+  const toolLabels = [
+    "JSON 格式化",
+    "JSON / 代码对比",
+    "日期时间",
+    "颜色转换",
+    "编码与 URL",
+    "正则测试",
+    "Markdown 预览",
+    "常用工具集",
+    "接口请求",
+    "图片物体计数"
+  ];
+
+  for (const label of toolLabels) {
+    assert.ok(toolbox.includes(label), label);
+  }
+
+  assert.equal((toolbox.match(/class="toolbox-nav-card"/g) || []).length, toolLabels.length, "每个工具应有一张入口卡片");
+  assert.ok(fs.existsSync(path.join(dist, "models", "efficientdet_lite2_int8.tflite")), "本地识别模型应随站点发布");
+  assert.ok(!toolbox.includes("efficientdet_lite2_int8.tflite"), "首次打开工具箱不应预加载模型");
   assert.ok(fs.existsSync(path.join(dist, 'micro-scaff-mark.svg')));
   // 同源公开示例用于接口调用自检，必须随静态站点发布。
   const example = JSON.parse(readHtml('toolbox-api-example.json'));

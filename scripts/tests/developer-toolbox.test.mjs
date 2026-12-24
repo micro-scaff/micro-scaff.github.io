@@ -1,3 +1,4 @@
+/** 验证开发者工具中的常用转换、正则匹配与 Markdown 渲染。 */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { createSSRApp, h } from 'vue';
@@ -5,9 +6,9 @@ import { renderToString } from 'vue/server-renderer';
 import {
   transformJson, dateFromTimestamp, dateFromText, describeDate, formatDateInput,
   convertColor, transformEncoding, MAX_TEXT_LENGTH
-} from '../../.vitepress/theme/toolbox/utilities.mjs';
-import { matchRegex, highlightRegex, MAX_REGEX_RESULTS, MAX_REGEX_PATTERN } from '../../.vitepress/theme/toolbox/regex.mjs';
-import { renderMarkdown } from '../../.vitepress/theme/toolbox/safe-markdown.mjs';
+} from '../../.vitepress/theme/toolbox/utilities.ts';
+import { matchRegex, highlightRegex, MAX_REGEX_RESULTS, MAX_REGEX_PATTERN } from '../../.vitepress/theme/toolbox/regex.ts';
+import { renderMarkdown } from '../../.vitepress/theme/toolbox/safe-markdown.ts';
 
 test('JSON format, compress and validate handle objects, scalars and invalid input', () => {
   assert.equal(transformJson('{"a":1,"b":[true,null]}', 'format'), '{\n  "a": 1,\n  "b": [\n    true,\n    null\n  ]\n}');

@@ -1,16 +1,39 @@
 # micro-scaff.github.io
+
 文档
 
 ## 知识库与独立工具页
 
 - 首页提供分类、精选、最近更新、本机阅读记录及收藏。
 - `/document-center/`：全部文档、分类筛选、最近阅读、收藏。
-- `/developer-tools/`：JSON 格式化、代码对比、日期时间、颜色、编码与 URL、正则、Markdown、常用工具集（IP / DNS 查询、文本处理）以及独立的 HTTP 接口请求工具。仅主动发起的网络查询或接口调用会发送请求，其余数据均在浏览器本地处理。
+- `/developer-tools/`：JSON 格式化、代码对比、日期时间、颜色、编码与 URL、正则、Markdown、常用工具集（IP / DNS 查询、文本处理）、HTTP 接口请求和图片物体计数。除主动发起的网络查询和接口调用外，输入内容均在浏览器本地处理。
+- 工具箱链接加上 `view=standalone` 可只显示当前工具，例如 `/developer-tools/?tool=object-count&view=standalone`。省略该参数或使用 `view=toolbox` 时显示完整工具箱。
+- 打开 `/developer-tools/?tool=object-count`，选择或拖入一张不超过 20 MB 的 JPG、PNG 或 WebP 图片，触屏设备也可以拍照。结果显示总数和各组数量，用颜色和组号标记物体。点击某组可单独查看，再次点击恢复全部。图片只在浏览器内处理，识别成功后自动保存本地历史，不会上传。
 - 阅读记录、收藏和阅读设置保存在当前浏览器，不需要账号或服务端。
 
 独立功能页源码位于 `pages/`，组件和主题位于 `.vitepress/theme/`。构建时自动复制页面，不必修改 `packages/` 内的原始文档。
 
-运行 `npm run docs:check` 可完成生产构建与自动化回归测试。
+### 图片物体计数
+
+历史记录按最近识别时间倒序显示本地年月日时分秒、个数和缩略图，每次读取 20 条。点击记录可直接查看当时的图片和标记。「重新识别」会更新同一条记录。识别到 0 个也会保存，识别失败不会写入。
+
+历史记录通过 IndexedDB 保存在当前浏览器中，包含最长边 1600 像素以内的预览图、缩略图和计数结果。普通模式与独立模式在同一站点下共享记录。不同设备、浏览器或端口的记录相互独立。「清空」只移除当前预览。删除单条记录或「清空历史」时会弹窗确认。清除站点数据也会删除本地历史。
+
+保存时如果浏览器提示存储空间不足，工具会按最近识别时间从早到晚逐条移除旧记录，每移除一条就重试，直到保存成功或没有可替换的记录。较大的图片可能覆盖多条记录。正在重新识别的记录会保留。自动移除的记录无法恢复。
+
+选图后默认自动计数。工具会按形状、大小和颜色分组。对于成束的透明笔帽，工具会查找相邻的多层圆环，合并同一端面的内外圈。分开放置的零件适合使用纯色背景，成束的笔和管材建议正对端面拍摄。粘连、反光、明显阴影或遮挡可能影响数量。轮廓或端面候选超过 500 个时，需要裁剪图片分批计数。
+
+背景复杂或轮廓不可靠时，工具会自动使用 [EfficientDet-Lite2](https://ai.google.dev/edge/mediapipe/solutions/vision/object_detector)。该模型支持 COCO 的 80 个常见类别，对专用工业零件可能漏计。页面只显示颜色和组号，无需选择模型或物品类别。
+
+手机端可直接拍照或从相册选图，总数显示在图片上方。无法创建位图或使用 OffscreenCanvas 时，页面会先缩小图片，再将像素交给工作线程做轮廓和端面计数。通用检测还需要 WebAssembly 和 WebGL 2，首次使用时从本站加载模型和运行库（合计约 22 MB）。[MediaPipe 原始模型](https://storage.googleapis.com/mediapipe-models/object_detector/efficientdet_lite2/int8/1/efficientdet_lite2.tflite)保存在 `public/models/efficientdet_lite2_int8.tflite`，构建时在 `models/` 下附带 Apache 2.0 许可证和第三方声明。
+
+运行 `npm exec -- tsc -p .vitepress/theme/toolbox` 可检查工具箱的 TypeScript 模块和 Worker，运行 `npm run docs:check` 可完成生产构建与自动化回归测试。
+
+## 代码规范
+
+执行 `npm install` 后，在仓库根目录运行 `npm run lint`，即可依次执行 Prettier、ESLint 和 Stylelint 检查。默认只报告问题，任一检查失败都会返回非零退出码。
+
+运行 `npm run lint -- --fix` 会将可自动修复的改动写入文件。两种模式都会跳过子仓库、生成目录、静态资源和项目技能目录。
 
 ## 更新 packages
 
@@ -137,19 +160,19 @@ packages/
 
 配置字段说明：
 
-| 字段 | 说明 |
-| --- | --- |
-| `entry` | 项目或分组的入口 Markdown。`heading` 只修改生成页面的第一个一级标题，不会修改源文件。 |
-| `sections` | 项目下的文档分组，可配置多个仓库或模块。 |
-| `docsDir` | 要递归扫描的源文档目录。 |
-| `targetDir` | 文档在 `src/projects/<id>` 下的输出目录，不同分组不能重复。 |
-| `menuText` | `filename` 使用完整文件名；`heading` 优先使用 frontmatter `title` 或第一个一级标题。`OVERVIEW.md` 始终优先使用正文标题。 |
-| `collapsed` | 是否默认折叠当前一级分组。扫描出的子目录默认展开。 |
-| `stripDirectoryPrefix` | 默认 `false`，保留完整文件名。设为 `true` 后，可将“数据库/数据库表关系”显示为“表关系”。 |
-| `ignore` | 不复制、不展示的相对路径列表；忽略目录时会同时忽略其内部文件。 |
-| `newTabLinks` | 指定当前入口 Markdown 中需要新标签页打开的链接，并自动补充安全的 `rel` 属性。 |
-| `repositories` | 为未复制的源码文件生成 GitHub 地址。 |
-| `linkAliases` | 处理旧路径、重命名文件和没有默认页面的目录链接。 |
+| 字段                   | 说明                                                                                                                     |
+| ---------------------- | ------------------------------------------------------------------------------------------------------------------------ |
+| `entry`                | 项目或分组的入口 Markdown。`heading` 只修改生成页面的第一个一级标题，不会修改源文件。                                    |
+| `sections`             | 项目下的文档分组，可配置多个仓库或模块。                                                                                 |
+| `docsDir`              | 要递归扫描的源文档目录。                                                                                                 |
+| `targetDir`            | 文档在 `src/projects/<id>` 下的输出目录，不同分组不能重复。                                                              |
+| `menuText`             | `filename` 使用完整文件名；`heading` 优先使用 frontmatter `title` 或第一个一级标题。`OVERVIEW.md` 始终优先使用正文标题。 |
+| `collapsed`            | 是否默认折叠当前一级分组。扫描出的子目录默认展开。                                                                       |
+| `stripDirectoryPrefix` | 默认 `false`，保留完整文件名。设为 `true` 后，可将“数据库/数据库表关系”显示为“表关系”。                                  |
+| `ignore`               | 不复制、不展示的相对路径列表；忽略目录时会同时忽略其内部文件。                                                           |
+| `newTabLinks`          | 指定当前入口 Markdown 中需要新标签页打开的链接，并自动补充安全的 `rel` 属性。                                            |
+| `repositories`         | 为未复制的源码文件生成 GitHub 地址。                                                                                     |
+| `linkAliases`          | 处理旧路径、重命名文件和没有默认页面的目录链接。                                                                         |
 
 ### 3. 控制文档菜单
 

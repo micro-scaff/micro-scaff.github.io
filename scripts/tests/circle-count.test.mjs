@@ -1,0 +1,120 @@
+/** 用可复现的合成图验证圆形端面定位、去重和数量上限，无需浏览器或模型文件。 */
+import {
+  test
+} from "node:test";
+import assert from "node:assert/strict";
+
+import {
+  detectCircles
+} from "../../.vitepress/theme/toolbox/circle-count.ts";
+import {
+  MAX_INDUSTRIAL_COUNT
+} from "../../.vitepress/theme/toolbox/object-count.ts";
+
+/**
+ * 构造透明底的 RGBA 图像。
+ * @param {number} width 图片宽度，单位为像素。
+ * @param {number} height 图片高度，单位为像素。
+ * @returns 可直接传给识别函数的图像数据。
+ */
+function imageOf(width, height) {
+  return {
+    width,
+    height,
+    data: new Uint8ClampedArray(width * height * 4)
+  };
+}
+
+/**
+ * 在图片内绘制深色圆盘或圆环。
+ * @param {object} image 测试图像。
+ * @param {number} x 圆心横坐标。
+ * @param {number} y 圆心纵坐标。
+ * @param {number} outer 外半径。
+ * @param {number} inner 内半径，默认为 0，表示实心。
+ * @returns {void} 无返回值
+ */
+function drawCircle(image, x, y, outer, inner = 0) {
+  for (let dy = -outer; dy <= outer; dy++) {
+    for (let dx = -outer; dx <= outer; dx++) {
+      const distance = Math.hypot(dx, dy);
+
+      if (distance <= outer && distance >= inner) {
+        image.data[((y + dy) * image.width + x + dx) * 4 + 3] = 255;
+      }
+    }
+  }
+}
+
+test("透明背景上紧挨的空心管材分别计数，同心内外圈只保留一次", () => {
+  const image = imageOf(180, 130);
+
+  for (let row = 0; row < 3; row++) {
+    for (let col = 0; col < 4; col++) {
+      drawCircle(image, 25 + col * 38 + row % 2 * 19, 30 + row * 33, 19, 14);
+    }
+  }
+
+  const boxes = detectCircles(image);
+
+  assert.equal(boxes.length, 12);
+
+  for (const box of boxes) {
+    assert.equal(box.label, "圆形端面");
+    assert.ok(Number.isSafeInteger(box.score) && box.score >= 70 && box.score <= 100);
+    assert.ok(box.left >= 0 && box.left + box.width <= 100);
+    assert.ok(box.top >= 0 && box.top + box.height <= 100);
+  }
+});
+
+test("大、小实心端面跨尺度去重，百分比定位可还原到原图", () => {
+  const image = imageOf(400, 200);
+
+  drawCircle(image, 100, 100, 72);
+  drawCircle(image, 300, 50, 10);
+  const boxes = detectCircles(image);
+
+  assert.equal(boxes.length, 2);
+  boxes.sort((a, b) => {
+    return a.left - b.left;
+  });
+  const [
+    large,
+    small
+  ] = boxes;
+
+  assert.ok(Math.abs(large.left + large.width / 2 - 25) < 1);
+  assert.ok(Math.abs(large.top + large.height / 2 - 50) < 2);
+  assert.ok(Math.abs(large.width - 36) < 3);
+  assert.ok(Math.abs(small.left + small.width / 2 - 75) < 1);
+  assert.ok(Math.abs(small.top + small.height / 2 - 25) < 1);
+  assert.ok(Math.abs(small.width - 5) < 1);
+});
+
+test("空白图和矩形边缘不产生圆形计数", () => {
+  const image = imageOf(160, 100);
+
+  assert.deepEqual(detectCircles(image), []);
+
+  for (let row = 20; row < 80; row++) {
+    for (let col = 30; col < 130; col++) {
+      image.data[(row * image.width + col) * 4 + 3] = 255;
+    }
+  }
+
+  assert.deepEqual(detectCircles(image), []);
+});
+
+test("端面超过数量上限时提示分批计数，避免静默截断", () => {
+  const columns = Math.ceil(Math.sqrt(MAX_INDUSTRIAL_COUNT + 1));
+
+  const image = imageOf(columns * 22, columns * 22);
+
+  for (let i = 0; i <= MAX_INDUSTRIAL_COUNT; i++) {
+    drawCircle(image, 11 + i % columns * 22, 11 + Math.floor(i / columns) * 22, 8);
+  }
+
+  assert.throws(() => {
+    return detectCircles(image);
+  }, /目标过多，请裁剪图片后分批计数/);
+});

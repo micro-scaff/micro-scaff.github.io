@@ -4,18 +4,11 @@
  * 参数用稳定 id 标识，重复键和空值按数组保留；生成结果只编码参数，不访问目标网址。
  */
 import { computed, nextTick, ref } from 'vue';
-import { MAX_URL_LENGTH, MAX_URL_PARAMS, parseUrlQuery, buildUrlQuery } from './url-query.mjs';
+import type { IQueryParam, IUrlQuery } from './url-query.ts';
+import { MAX_URL_LENGTH, MAX_URL_PARAMS, parseUrlQuery, buildUrlQuery } from './url-query.ts';
 
-type QueryEntry = { key: string; value: string; id: number };
-type UrlDraft = {
-  base: string;
-  fragment: string;
-  hasFragment: boolean;
-  hadQuery: boolean;
-  queryOnly: boolean;
-  prefixQuery: boolean;
-  params: QueryEntry[];
-};
+type QueryEntry = IQueryParam & { id: number };
+type UrlDraft = IUrlQuery<QueryEntry>;
 const emit = defineEmits<{ copy: [value: string] }>();
 const source = ref('');
 const parsedSource = ref('');

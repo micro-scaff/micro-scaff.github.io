@@ -7,14 +7,13 @@ import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useRouter } from 'vitepress';
 import UiIcon from '../UiIcon.vue';
 import SafeMarkdown from './SafeMarkdown.vue';
-import { MAX_MARKDOWN_LENGTH } from './utilities.mjs';
+import { MAX_MARKDOWN_LENGTH } from './utilities.ts';
+import type { IDraft as Draft, IDraftState as DraftState } from './markdown-drafts.ts';
 import {
   DRAFT_STORAGE_KEY, MAX_DRAFTS, MAX_DRAFT_NAME_LENGTH, emptyDraftState,
   loadDraftState, saveDraftState, createDraft, upsertDraft, removeDraft, markdownFilename
-} from './markdown-drafts.mjs';
+} from './markdown-drafts.ts';
 
-type Draft = { id: string; name: string; content: string; createdAt: string; updatedAt: string };
-type DraftState = { activeId: string | null; drafts: Draft[] };
 type Confirmation = { kind: 'delete' | 'clear' | 'sample'; id: string; filename: string };
 
 const props = defineProps<{ active: boolean; fullscreen?: boolean }>();

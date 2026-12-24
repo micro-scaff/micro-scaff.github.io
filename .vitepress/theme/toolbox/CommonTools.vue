@@ -1,20 +1,27 @@
 <script setup lang="ts">
+
+/** 保留各常用工具的输入状态，并同步父级传入的子标签。 */
 import { ref, watch } from 'vue';
 import NetworkLookup from './NetworkLookup.vue';
 import TextWorkspace from './TextWorkspace.vue';
 
-type CommonToolId = 'ip' | 'dns' | 'text';
-const props = defineProps<{ fullscreen?: boolean; subtool?: CommonToolId }>();
-const emit = defineEmits<{ copy: [value: string]; change: [id: CommonToolId] }>();
-const tabs: { id: CommonToolId; label: string }[] = [
+import type { TCommonToolId } from './tool-route.ts';
+const props = defineProps<{ fullscreen?: boolean; subtool?: TCommonToolId }>();
+const emit = defineEmits<{ copy: [value: string]; change: [id: TCommonToolId] }>();
+const tabs: { id: TCommonToolId; label: string }[] = [
   { id: 'ip', label: 'IP 查询' },
   { id: 'dns', label: 'DNS 查询' },
   { id: 'text', label: '文本处理' }
 ];
 // 父级负责 URL 状态，本组件保留各工作区实例；恢复标签不会自动发起网络请求。
-const active = ref<CommonToolId>(props.subtool || 'ip');
+const active = ref<TCommonToolId>(props.subtool || 'ip');
 watch(() => props.subtool, id => { if (id) active.value = id; });
-function choose(id: CommonToolId) {
+/**
+ * 选择常用工具，并通知父级更新地址。
+ * @param id 目标工具标识。
+ * @returns {void} 无返回值
+ */
+function choose(id: TCommonToolId): void {
   if (active.value === id) return;
   active.value = id;
   emit('change', id);

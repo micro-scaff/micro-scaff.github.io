@@ -1,8 +1,11 @@
 {
   "name": "micro-scaff.github.io",
   "version": "1.0.0",
-  "type": "module",
   "description": "Docs",
+  "keywords": [],
+  "license": "ISC",
+  "author": "",
+  "type": "module",
   "scripts": {
     "copy:md": "rm -fr src && node ./scripts/copy-markdown-files.js",
     "update:packages": "bash scripts/update-packages.sh",
@@ -10,17 +13,22 @@
     "docs:dev": "npm run copy:md && vitepress dev",
     "docs:build": "npm run copy:md && vitepress build",
     "docs:preview": "vitepress preview",
-    "docs:check": "npm run docs:build && node --test scripts/tests/*.test.mjs"
+    "docs:check": "npm run docs:build && node --test scripts/tests/*.test.mjs",
+    "lint": "node scripts/lint.mjs"
   },
-  "keywords": [],
-  "author": "",
-  "license": "ISC",
   "devDependencies": {
+    "@mediapipe/tasks-vision": "1.5.0",
+    "@mt-kit/eslint-config": "^3.3.0",
+    "@mt-kit/prettier-config": "^2.1.0",
+    "@mt-kit/stylelint-config": "^2.1.2",
     "@types/node": "^26.0.1",
+    "eslint": "^10.4.0",
     "mark.js": "^8.11.1",
     "marked": "^16.4.2",
     "mermaid": "^12.1.0",
+    "prettier": "^3.9.4",
     "shiki": "^4.5.0",
+    "stylelint": "^16.26.1",
     "vitepress": "^2.0.0-alpha.17"
   }
 }

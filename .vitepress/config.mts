@@ -7,7 +7,14 @@ import type {
   UserConfig
 } from "vitepress";
 import { defineConfig } from "vitepress";
+import {
+  copyFile
+} from "node:fs/promises";
 import path from "node:path";
+import {
+  fileURLToPath
+} from "node:url";
+
 import { tokenizeDocumentation } from "./search.ts";
 
 import {
@@ -102,6 +109,22 @@ const config = async (): Promise<UserConfig<ThemeConfig>> => {
     // src 只是文档源码目录，不应出现在最终访问地址中。
     srcDir: "src",
     srcExclude: ["**/assets/**"],
+
+    /**
+     * 随物体计数模型发布相同版本 MediaPipe 的许可证和第三方声明。
+     * @param siteConfig 本次构建的站点配置。
+     * @returns {Promise<void>} 两份声明写入产物后完成。
+     */
+    async buildEnd(siteConfig): Promise<void> {
+      const visionDir = path.dirname(fileURLToPath(import.meta.resolve("@mediapipe/tasks-vision")));
+
+      const modelsDir = path.join(siteConfig.outDir, "models");
+
+      await Promise.all([
+        copyFile(path.join(visionDir, "LICENSE"), path.join(modelsDir, "LICENSE.txt")),
+        copyFile(path.join(visionDir, "NOTICE"), path.join(modelsDir, "NOTICE.txt"))
+      ]);
+    },
     vite: {
       // srcDir 会改变 VitePress 默认的 public 查找位置，这里继续使用仓库根目录的 public。
       publicDir: "../public",

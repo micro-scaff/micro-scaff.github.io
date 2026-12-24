@@ -4,32 +4,17 @@
  * 长文件按固定行高渲染可见窗口，前后占位保留完整滚动高度；原始行号不随筛选改变。
  */
 import { computed, onBeforeUnmount, onMounted, ref, shallowRef, watch } from 'vue';
-import { MAX_DIFF_LENGTH, MAX_DIFF_LINES } from './diff.mjs';
-import { DIFF_ROW_HEIGHT, formatDiffLine, getDiffLineColumns, getDiffWindow, getUnifiedRows } from './diff-viewport.mjs';
-
-type Mode = 'json' | 'code';
-type DiffKind = 'equal' | 'change' | 'add' | 'remove';
-type Part = { text: string; changed: boolean };
-type Line = { number: number; text: string; parts?: Part[] };
-type DiffRow = { kind: DiffKind; left: Line | null; right: Line | null };
-type Result = {
-  rows: DiffRow[];
-  added: number;
-  removed: number;
-  changed: number;
-  identical: boolean;
-  leftLineCount: number;
-  rightLineCount: number;
-};
-type UnifiedRow = { kind: 'equal' | 'add' | 'remove'; leftNumber?: number; rightNumber?: number; line: Line };
-type WorkerResponse = { ok: true; result: Result } | { ok: false; error: string };
+import { MAX_DIFF_LENGTH, MAX_DIFF_LINES } from './diff.ts';
+import type { IDiffLine, IDiffPart, IDiffResult, IDiffRow, TDiffMode } from './diff.ts';
+import { DIFF_ROW_HEIGHT, formatDiffLine, getDiffLineColumns, getDiffWindow, getUnifiedRows } from './diff-viewport.ts';
+import type { IDiffWorkerRequest, TDiffWorkerResponse } from './diff-worker.ts';
 
 const props = defineProps<{ active: boolean; fullscreen?: boolean }>();
-const mode = ref<Mode>('json');
+const mode = ref<TDiffMode>('json');
 const before = ref('');
 const after = ref('');
-// The worker result is immutable; avoid proxying thousands of row objects.
-const result = shallowRef<Result | null>(null);
+// 对比结果整批替换，避免逐行为数千条结果创建响应式代理。
+const result = shallowRef<IDiffResult | null>(null);
 const pending = ref(false);
 const error = ref('');
 const status = ref('');
@@ -47,7 +32,7 @@ const comparedRows = computed(() => {
   const rows = result.value?.rows ?? [];
   return changesOnly.value ? rows.filter(row => row.kind !== 'equal') : rows;
 });
-const unifiedRows = computed<UnifiedRow[]>(() => getUnifiedRows(comparedRows.value));
+const unifiedRows = computed(() => getUnifiedRows(comparedRows.value));
 const displayRowCount = computed(() => view.value === 'split' ? comparedRows.value.length : unifiedRows.value.length);
 const virtualWindow = computed(() => getDiffWindow(displayRowCount.value, scrollTop.value, viewportHeight.value));
 const visibleSplitRows = computed(() => comparedRows.value.slice(virtualWindow.value.start, virtualWindow.value.end));
@@ -127,7 +112,14 @@ onBeforeUnmount(() => {
   window.removeEventListener('resize', measureViewport);
 });
 
-function chooseMode(value: Mode) { mode.value = value; }
+/**
+ * 切换对比方式，交由模式监听器清除旧结果。
+ * @param value 要启用的对比模式。
+ * @returns {void} 无返回值
+ */
+function chooseMode(value: TDiffMode): void {
+  mode.value = value;
+}
 function swapInputs() {
   const content = before.value;
   before.value = after.value;
@@ -175,7 +167,11 @@ function sampleInputs() {
   }
 }
 
-function compare() {
+/**
+ * 启动独立的对比任务，只接收当前输入对应的结果。
+ * @returns {void} 无返回值
+ */
+function compare(): void {
   stopWorker();
   result.value = null;
   error.value = '';
@@ -186,12 +182,12 @@ function compare() {
     return;
   }
   try {
-    const task = new Worker(new URL('./diff-worker.js', import.meta.url), { type: 'module' });
+    const task = new Worker(new URL('./diff-worker.ts', import.meta.url), { type: 'module' });
     worker = task;
     pending.value = true;
     status.value = '正在本地分析差异…';
-    task.onmessage = (event: MessageEvent<WorkerResponse>) => {
-      // An edit, tool switch or cancellation may have terminated this task.
+    task.onmessage = (event: MessageEvent<TDiffWorkerResponse>) => {
+      // 忽略因编辑、切换工具或取消而失效的消息。
       if (worker !== task) return;
       const data = event.data;
       stopWorker();
@@ -214,7 +210,7 @@ function compare() {
       status.value = '';
       error.value = '对比超时，已停止处理。请缩短文本或拆分文件后重试。';
     }, TIMEOUT);
-    task.postMessage({ before: before.value, after: after.value, mode: mode.value });
+    task.postMessage({ before: before.value, after: after.value, mode: mode.value } satisfies IDiffWorkerRequest);
   } catch {
     stopWorker();
     status.value = '';
@@ -225,14 +221,29 @@ function cancel() {
   stopWorker();
   status.value = '对比已取消，可继续修改内容或重新执行。';
 }
-function lineParts(line: Line | null): Part[] {
+/**
+ * 获取高亮片段，未切分的行按完整文本展示。
+ * @param line 某侧的行数据，空白占位使用 null。
+ * @returns 供模板渲染的行内片段，空白占位返回空数组。
+ */
+function lineParts(line: IDiffLine | null): IDiffPart[] {
   if (!line) return [];
   return line.parts?.length ? line.parts : [{ text: line.text, changed: false }];
 }
-function leftKind(row: DiffRow): 'equal' | 'remove' | 'empty' {
+/**
+ * 确定原文侧的行样式。
+ * @param row 左右对齐后的结果行。
+ * @returns 相同行、被删除行或空白占位的样式标识。
+ */
+function leftKind(row: IDiffRow): 'equal' | 'remove' | 'empty' {
   return !row.left ? 'empty' : row.kind === 'equal' ? 'equal' : 'remove';
 }
-function rightKind(row: DiffRow): 'equal' | 'add' | 'empty' {
+/**
+ * 确定修改侧的行样式。
+ * @param row 左右对齐后的结果行。
+ * @returns 相同行、新增行或空白占位的样式标识。
+ */
+function rightKind(row: IDiffRow): 'equal' | 'add' | 'empty' {
   return !row.right ? 'empty' : row.kind === 'equal' ? 'equal' : 'add';
 }
 </script>

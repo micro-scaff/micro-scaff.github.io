@@ -1,7 +1,8 @@
+/** 验证差异对比的虚拟列表窗口、行号和合并视图。 */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { getDiffWindow, DIFF_ROW_HEIGHT, formatDiffLine, getDiffLineColumns, getUnifiedRows } from '../../.vitepress/theme/toolbox/diff-viewport.mjs';
-import { compareDiff, MAX_DIFF_LINES } from '../../.vitepress/theme/toolbox/diff.mjs';
+import { getDiffWindow, DIFF_ROW_HEIGHT, formatDiffLine, getDiffLineColumns, getUnifiedRows } from '../../.vitepress/theme/toolbox/diff-viewport.ts';
+import { compareDiff, MAX_DIFF_LINES } from '../../.vitepress/theme/toolbox/diff.ts';
 
 test('virtual diff rows preserve exact full scroll height and render a bounded visible window', () => {
   const total = MAX_DIFF_LINES * 2;

@@ -5,8 +5,9 @@
  */
 import { computed, ref } from 'vue';
 import UiSelect from '../UiSelect.vue';
-import { MAX_TEXT_LENGTH } from './utilities.mjs';
-import { countText, defaultTextRules, processText, MAX_TEXT_SEPARATOR_LENGTH } from './text-tools.mjs';
+import { MAX_TEXT_LENGTH } from './utilities.ts';
+import type { ITextRules } from './text-tools.ts';
+import { countText, defaultTextRules, processText, MAX_TEXT_SEPARATOR_LENGTH } from './text-tools.ts';
 
 withDefaults(defineProps<{ fullscreen?: boolean }>(), { fullscreen: false });
 const emit = defineEmits<{ copy: [value: string] }>();
@@ -38,8 +39,8 @@ const source = ref('');
 const trim = ref(false);
 const removeEmpty = ref(false);
 const deduplicate = ref(false);
-const sort = ref<'none' | 'asc' | 'desc'>('none');
-const letterCase = ref<'none' | 'upper' | 'lower'>('none');
+const sort = ref<ITextRules['sort']>('none');
+const letterCase = ref<ITextRules['letterCase']>('none');
 const splitBy = ref<Separator>('newline');
 const joinBy = ref<Separator>('newline');
 const customSplit = ref('');

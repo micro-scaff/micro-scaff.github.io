@@ -1,9 +1,10 @@
+/** 验证 IP、域名校验及网络查询结果解析。 */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
   normalizePublicIp, normalizeDnsName, buildIpLookupUrl, buildDnsLookupUrl,
   parseIpLookup, parseDnsLookup, fetchLookupJson, lookupIp, lookupDns, lookupIpSourceKeys
-} from '../../.vitepress/theme/toolbox/network-lookup.mjs';
+} from '../../.vitepress/theme/toolbox/network-lookup.ts';
 
 test('IP lookup supports one public IPv4 or IPv6 address or the current address', () => {
   assert.equal(normalizePublicIp(' 8.8.8.8 '), '8.8.8.8');

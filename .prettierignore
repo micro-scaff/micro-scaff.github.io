@@ -1,0 +1,22 @@
+# 脚本、Vue 模板和 JSON 由 ESLint 处理。保留 CSS 供 Stylelint 调用 Prettier。
+*.js
+*.mjs
+*.cjs
+*.jsx
+*.ts
+*.mts
+*.cts
+*.tsx
+*.vue
+*.json
+*.jsonc
+*.json5
+
+# 跳过技能、子仓库、静态资源和构建产物。
+.agents/
+.vitepress/cache/
+.vitepress/dist/
+.vitepress/generated/
+packages/
+public/
+src/

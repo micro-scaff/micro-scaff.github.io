@@ -1,6 +1,7 @@
 <script lang="ts">
+/** 在独立容器中显示受限的 Markdown 预览。 */
 import { defineComponent, h } from 'vue';
-import { renderMarkdown } from './safe-markdown.mjs';
+import { renderMarkdown } from './safe-markdown.ts';
 
 export default defineComponent({
   name: 'SafeMarkdown',

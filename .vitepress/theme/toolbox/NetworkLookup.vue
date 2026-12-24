@@ -5,20 +5,20 @@
  */
 import { computed, onBeforeUnmount, ref } from 'vue';
 import UiSelect from '../UiSelect.vue';
+import type { IDnsLookupResult, IIpLookupResult, ILookupOptions, TDnsType, TQuerySource } from './network-lookup.ts';
 import {
   IP_SOURCES, DNS_SOURCES, DNS_TYPES,
-  normalizePublicIp, normalizeDnsName, lookupIp, lookupDns, lookupIpSourceKeys, parseIpLookup, parseDnsLookup
-} from './network-lookup.mjs';
+  normalizePublicIp, normalizeDnsName, lookupIp, lookupDns, lookupIpSourceKeys
+} from './network-lookup.ts';
 
-type QuerySource = 'auto' | 'auto-overseas' | keyof typeof IP_SOURCES | keyof typeof DNS_SOURCES;
 const props = defineProps<{ kind: 'ip' | 'dns' }>();
 const emit = defineEmits<{ copy: [value: string] }>();
 const isIp = computed(() => props.kind === 'ip');
 const hintId = computed(() => `network-${props.kind}-hint`);
 const errorId = computed(() => `network-${props.kind}-error`);
 const input = ref('');
-const type = ref('A');
-const source = ref<QuerySource>('auto');
+const type = ref<TDnsType>('A');
+const source = ref<TQuerySource>('auto');
 const sources = computed(() => Object.entries(isIp.value ? IP_SOURCES : DNS_SOURCES));
 const recordTypeOptions = DNS_TYPES.map(value => ({ value, label: value }));
 const providerOptions = computed(() => [
@@ -31,7 +31,7 @@ const providerId = computed(() => `network-${props.kind}-source`);
 const automaticSource = computed(() => source.value === 'auto' || source.value === 'auto-overseas');
 // 提示面板使用与实际查询相同的顺序，避免用户选择海外优先后仍展示国内服务在前。
 const selectedProviders = computed(() => isIp.value
-  ? lookupIpSourceKeys(source.value).map(key => [key, IP_SOURCES[key as keyof typeof IP_SOURCES]] as const)
+  ? lookupIpSourceKeys(source.value).map(key => [key, IP_SOURCES[key]] as const)
   : source.value === 'auto' ? sources.value : sources.value.filter(([key]) => key === source.value));
 const requestProgress = ref('');
 const busy = ref(false);
@@ -40,8 +40,8 @@ const inputError = ref(false);
 const feedback = ref('');
 const query = ref('');
 const queryProvider = ref('');
-const ipResult = ref<ReturnType<typeof parseIpLookup> | null>(null);
-const dnsResult = ref<ReturnType<typeof parseDnsLookup> | null>(null);
+const ipResult = ref<IIpLookupResult | null>(null);
+const dnsResult = ref<IDnsLookupResult | null>(null);
 const hasResult = computed(() => Boolean(ipResult.value || dnsResult.value));
 let controller: AbortController | undefined;
 let requestId = 0;
@@ -110,9 +110,9 @@ async function run(currentIp = false) {
   busy.value = true;
   try {
     // 每次切换只尝试界面已列出的服务，取消后旧请求不得更新进度或结果。
-    const options = {
+    const options: ILookupOptions = {
       signal: requestController.signal,
-      onAttempt: ({ name, index, total }: { name: string; index: number; total: number }) => {
+      onAttempt: ({ name, index, total }) => {
         if (id !== requestId) return;
         queryProvider.value = name;
         requestProgress.value = `正在查询 ${name}${total > 1 ? `（${index}/${total}）` : ''}`;
