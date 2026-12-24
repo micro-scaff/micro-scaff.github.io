@@ -13,6 +13,9 @@ interface ICatalogDocument {
   title: string;
   url: string;
   section: string;
+
+  /** 仅项目实践的已登记项目提供显示名称，旧目录和普通文章可省略。 */
+  projectName?: string;
   updated: string | null;
   readingMinutes?: number;
   relatedUrls?: string[];

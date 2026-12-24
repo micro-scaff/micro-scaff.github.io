@@ -45,34 +45,42 @@
 
 ## 更新 packages
 
-执行下面的命令会根据 `.gitmodules` 拉取或更新 `packages` 目录下的仓库：
+> **注意**
+>
+> `npm run boot` 会先执行 `rm -fr packages`，删除整个 `packages/` 目录，包括子仓库中未提交的更改、未跟踪文件和只保存在本机的提交。随后执行 `npm i`，再按 `.gitmodules` 重新克隆外部仓库。首次初始化或需要完全重建时使用，执行前请将需要保留的内容备份到该目录之外。
 
-```bash
-npm run update:packages
+日常同步使用 `npm run update:packages`。该命令只克隆缺少的仓库，已有仓库使用快进更新。只需重新生成站点内容时，运行 `npm run copy:md` 即可。
+
+更新脚本会把外部仓库的推送地址设为 `no_push_allowed`，防止本地误推。脚本完成后会自动提交并推送主仓库的 `packages` 指针和 `.gitmodules` 变化。在 CI 或暂存区已有改动时跳过自动提交和推送。
+
+## 登记外部仓库
+
+在 [`.gitmodules`](./.gitmodules) 中为公开仓库增加一项，并在项目配置中使用相同的源目录。例如：
+
+```ini
+[submodule "packages/example"]
+    path = packages/example
+    url = https://github.com/micro-scaff/example.git
 ```
 
-`npm run boot` 会先安装依赖，再复用上述更新流程。已有仓库采用快进更新，保留本地文件。脚本会把每个外部仓库的 push 地址设置为 `no_push_allowed`，用于避免本地误推。
-
-本地更新完成后，脚本会自动提交并推送 `packages` 指针和 `.gitmodules` 的变化。在 CI 或暂存区已有改动时，会跳过自动提交和推送。
-
-## 添加子模块
-
-```bash
-# 清理目前手写的 .gitmodules 配置
-git config -f .gitmodules --remove-section 'submodule.packages/micro-tools'
-
-git submodule add -f https://仓库地址 packages/文件名称
-
-git add *
-
-git commit -m "feat: register package submodules"
-```
+本地检查新配置时，可执行 `CI=true npm run update:packages`，仅同步外部仓库，保留提交和推送操作供手动执行。
 
 ## 新增项目文档
 
 项目展示由 [`.vitepress/projects.ts`](./.vitepress/projects.ts) 统一配置。构建时会读取真实文件目录，递归生成侧边栏，并把 Markdown、JSON、图片等资源复制到 `src/projects/<项目 ID>`。
 
 > `src` 和 `public/projects` 是执行脚本时自动生成的目录，请不要直接修改。源文档及附件应放在 `packages` 下对应的项目仓库中。
+
+项目实践沿用 [流言首页](https://micro-scaff.github.io/projects/flow-talk/) 作为导航入口。侧栏按项目分组，打开文档时展开所属项目。文档中心可以输入项目名和关键词组合筛选，例如 `流言 部署`。
+
+| 项目入口                                                                              | 收录内容                                                               |
+| ------------------------------------------------------------------------------------- | ---------------------------------------------------------------------- |
+| [流言](https://micro-scaff.github.io/projects/flow-talk/)                             | 主仓库的产品规格、架构、接口与验收文档，以及 Web、服务端文档和 OpenAPI |
+| [DeskHub](https://micro-scaff.github.io/projects/desk-hub/)                           | 桌面工具使用指南、构建发布和截屏验证                                   |
+| [DeskGo](https://micro-scaff.github.io/projects/desk-go/)                             | 跨端开发规范和鸿蒙工程                                                 |
+| [商品预览](https://micro-scaff.github.io/projects/product-gallery/)                   | 商品展厅、Web、服务端、生产打包与验收                                  |
+| [企业官网模板](https://micro-scaff.github.io/projects/company-website-template/)      | 官网、管理后台、服务端和实施方案                                       |
+| [Vue 移动端模板](https://micro-scaff.github.io/projects/template-vue-mobile-tdesign/) | TDesign 工程、组件和移动端适配方案                                     |
 
 ### 1. 准备项目文档
 
@@ -173,6 +181,7 @@ packages/
 | 字段                   | 说明                                                                                                                     |
 | ---------------------- | ------------------------------------------------------------------------------------------------------------------------ |
 | `entry`                | 项目或分组的入口 Markdown。`heading` 只修改生成页面的第一个一级标题，不会修改源文件。                                    |
+| `entries`              | 与分组 `entry` 配合使用，依次展示单个入口、手动登记的多个页面，再展示自动扫描结果。                                      |
 | `sections`             | 项目下的文档分组，可配置多个仓库或模块。                                                                                 |
 | `docsDir`              | 要递归扫描的源文档目录。                                                                                                 |
 | `targetDir`            | 文档在 `src/projects/<id>` 下的输出目录，不同分组不能重复。                                                              |
@@ -182,7 +191,7 @@ packages/
 | `ignore`               | 不复制、不展示的相对路径列表；忽略目录时会同时忽略其内部文件。                                                           |
 | `newTabLinks`          | 指定当前入口 Markdown 中需要新标签页打开的链接，并自动补充安全的 `rel` 属性。                                            |
 | `repositories`         | 为未复制的源码文件生成 GitHub 地址。                                                                                     |
-| `linkAliases`          | 处理旧路径、重命名文件和没有默认页面的目录链接。                                                                         |
+| `linkAliases`          | 处理旧路径、子模块目录前缀和没有默认页面的目录链接。                                                                     |
 
 ### 3. 控制文档菜单
 
@@ -227,8 +236,9 @@ flowchart LR
 # 复制文档并启动开发服务器
 npm run docs:dev
 
-# 执行正式构建检查
-npm run docs:build
+# 规范检查、正式构建、全站类型检查与回归测试
+npm run lint
+npm run docs:check
 ```
 
 只需要重新生成 `src` 时，可以运行：

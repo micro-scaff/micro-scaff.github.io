@@ -15,6 +15,10 @@ import {
 import {
   normalizeDocumentUrl
 } from "../../.vitepress/document-paths.ts";
+import projects from "../../.vitepress/projects.ts";
+import {
+  createDocumentMatcher
+} from "../../.vitepress/theme/document-search.ts";
 
 test("阅读时长按中英文正文估计，排除 frontmatter、代码围栏和隐藏内容", () => {
   const prose = `${"文".repeat(351)}\n${"word ".repeat(220)}`;
@@ -49,7 +53,48 @@ test("文档 URL 比较支持编码、站点 base、html/md、目录 index 和�
   assert.equal(normalizeDocumentUrl("/learn/函数(一).html"), "/learn/%E5%87%BD%E6%95%B0%28%E4%B8%80%29");
 });
 
-test("文档目录只关联站内真实文档，并保留预计阅读时间", () => {
+test("项目名、仓库路径和标题可以组合检索，同名文章不混淆且旧目录仍可筛选", () => {
+  const flow = {
+    title: "部署指南",
+    relative: "projects/flow-talk/server/docs/部署.md",
+    projectName: "流言"
+  };
+
+  const desk = {
+    title: "部署指南",
+    relative: "projects/desk-hub/docs/部署.md",
+    projectName: "桌面工具"
+  };
+
+  const note = {
+    title: "部署指南",
+    relative: "learn/工程化/基础流程.md"
+  };
+
+  const docs = [
+    flow,
+    desk,
+    note
+  ];
+
+  assert.deepEqual(docs.filter(createDocumentMatcher("流言 部署")), [
+    flow
+  ]);
+  assert.deepEqual(docs.filter(createDocumentMatcher("ｆｌｏｗ－ＴＡＬＫ server 部署")), [
+    flow
+  ]);
+  assert.deepEqual(docs.filter(createDocumentMatcher("桌面工具    desk-hub")), [
+    desk
+  ]);
+  assert.deepEqual(docs.filter(createDocumentMatcher("基础流程")), [
+    note
+  ]);
+  assert.deepEqual(docs.filter(createDocumentMatcher("工程化")), []);
+  assert.deepEqual(docs.filter(createDocumentMatcher("  ")), docs);
+  assert.deepEqual(docs.filter(createDocumentMatcher("部署指南")), docs);
+});
+
+test("文档目录只关联站内真实文档，并保留预计阅读时间和项目名称", () => {
   const fixture = fs.mkdtempSync(path.join(os.tmpdir(), "micro-scaff-catalog-"));
 
   try {
@@ -69,6 +114,29 @@ test("文档目录只关联站内真实文档，并保留预计阅读时间", ()
       [
         "projects/demo/index.md",
         "# Demo"
+      ],
+      [
+        "projects/flow-talk/index.md",
+        [
+          "# 项目入口",
+          "[部署](./部署(一).md#环境)",
+          "[重复](./%E9%83%A8%E7%BD%B2%28%E4%B8%80%29.html)",
+          "[指南](<./使用 指南.md>)",
+          "<a href=\"./服务端.html\" target=\"_blank\" rel=\"noopener noreferrer\">服务端</a>",
+          "`[代码示例](../../learn/ignored.md)`"
+        ].join("\n\n")
+      ],
+      [
+        "projects/flow-talk/部署(一).md",
+        "# 部署指南"
+      ],
+      [
+        "projects/flow-talk/使用 指南.md",
+        "# 使用指南"
+      ],
+      [
+        "projects/flow-talk/服务端.md",
+        "# 服务端"
       ]
     ];
 
@@ -97,6 +165,25 @@ test("文档目录只关联站内真实文档，并保留预计阅读时间", ()
       "/projects/demo/"
     ]);
     assert.equal(start.readingMinutes, 1);
+    assert.equal(start.projectName, undefined);
+
+    const project = projects.find(item => {
+      return item.id === "flow-talk";
+    });
+
+    const entry = catalog.documents.find(doc => {
+      return doc.url === "/projects/flow-talk/";
+    });
+
+    assert.equal(entry.section, "项目实践");
+    assert.equal(entry.projectName, project.text);
+    assert.deepEqual(entry.relatedUrls.map(url => {
+      return decodeURIComponent(url);
+    }), [
+      "/projects/flow-talk/部署(一).html",
+      "/projects/flow-talk/使用 指南.html",
+      "/projects/flow-talk/服务端.html"
+    ]);
     assert.ok(catalog.documents.every(doc => {
       return Number.isSafeInteger(doc.readingMinutes) && doc.readingMinutes > 0;
     }));

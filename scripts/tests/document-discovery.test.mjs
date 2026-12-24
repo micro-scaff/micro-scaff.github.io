@@ -19,6 +19,7 @@ import {
 import {
   resolveProjects
 } from "../../.vitepress/project-documents.ts";
+import menuProject from "../../.vitepress/menu/menu-project.ts";
 import {
   tokenizeDocumentation
 } from "../../.vitepress/search.ts";
@@ -227,6 +228,263 @@ test("项目扫描保留附件原名，菜单处理标题和隐藏页时不会�
       force: true
     });
   }
+});
+
+/**
+ * 在站点之外生成自包含的项目文档样例，测试结束时只清理自己的临时目录。
+ * @param {import("node:test").TestContext} context 当前测试的生命周期。
+ * @param {Record<string, string>} files 相对路径及文件内容。
+ * @returns {string} 临时站点根目录。
+ */
+function projectFixture(context, files) {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), "micro-scaff-project-"));
+
+  context.after(() => {
+    fs.rmSync(root, {
+      recursive: true,
+      force: true
+    });
+  });
+
+  for (const [
+    relative,
+    content
+  ] of Object.entries(files)) {
+    const file = path.join(root, relative);
+
+    fs.mkdirSync(path.dirname(file), {
+      recursive: true
+    });
+    fs.writeFileSync(file, content);
+  }
+
+  return root;
+}
+
+test("项目菜单按入口顺序去重，单页项目直达，空分区和隐藏页保留复制结果", context => {
+  const root = projectFixture(context, {
+    "repo/README.md": "# 介绍",
+    "repo/docs/guide.md": "# 使用",
+    "repo/docs/install.md": "# 安装",
+    "repo/docs/README.md": "# 指南",
+    "repo/docs/index.md": "# 首页",
+    "repo/docs/draft/内部.md": "# 草稿",
+    "repo/files/hidden.md": "---\nsidebar: false\n---\n# 隐藏",
+    "repo/files/api.json": "{}"
+  });
+
+  const single = {
+    id: "demo",
+    text: "示例",
+    entry: {
+      source: "repo\\README.md",
+      target: "index.md"
+    },
+    sections: [
+      {
+        text: "资料",
+        docsDir: "repo/files",
+        targetDir: "files"
+      }
+    ],
+    repositories: []
+  };
+
+  const guide = {
+    source: "repo/docs/guide.md",
+    target: "manual/guide.md"
+  };
+
+  const expanded = {
+    ...single,
+    id: "app",
+    text: "应用",
+    sections: [
+      {
+        text: "指南",
+        entry: guide,
+        entries: [
+          guide,
+          {
+            source: "repo/docs/install.md",
+            target: "manual\\install.md"
+          }
+        ],
+        docsDir: "repo\\docs",
+        targetDir: "web\\docs",
+        ignore: [
+          ".\\draft\\"
+        ],
+        menuText: "filename"
+      }
+    ]
+  };
+
+  const resolved = resolveProjects(root, [
+    expanded,
+    single
+  ]);
+
+  const {
+    menu, nav
+  } = menuProject(resolved);
+
+  assert.equal(nav.link, "/projects/app/");
+  assert.equal(menu[0].collapsed, true);
+  assert.equal(menu[0].items[0].link, "/projects/app/");
+  assert.deepEqual(menu[0].items[1].items.map(item => {
+    return item.link;
+  }), [
+    "/projects/app/manual/guide",
+    "/projects/app/manual/install",
+    "/projects/app/web/docs/",
+    "/projects/app/web/docs/README"
+  ]);
+  assert.deepEqual(menu[1], {
+    text: "示例",
+    link: "/projects/demo/"
+  });
+  assert.equal(resolved[0].files.length, 5);
+  assert.equal(resolved[1].files.length, 3);
+  assert.equal(menuProject([]), undefined);
+});
+
+test("过深的项目目录仍能访问，标题按纯文本显示，同名页面保持独立链接", context => {
+  const root = projectFixture(context, {
+    "README.md": "# 演示",
+    "docs/a/b/c/d/e/demo.ts.md": "# <Button>",
+    "docs/a/b/c/d/e/other.md": "# <Button>"
+  });
+
+  const resolved = resolveProjects(root, [
+    {
+      id: "demo",
+      text: "示例",
+      entry: {
+        source: "README.md",
+        target: "index.md"
+      },
+      sections: [
+        {
+          text: "文档",
+          docsDir: "docs",
+          targetDir: "docs"
+        }
+      ],
+      repositories: []
+    }
+  ]);
+
+  const {
+    menu
+  } = menuProject(resolved);
+
+  const links = menu[0].items[1].items[0].items[0].items[0].items;
+
+  assert.deepEqual(links.map(item => {
+    return item.text;
+  }), [
+    "d / e / &lt;Button&gt;",
+    "d / e / &lt;Button&gt;（2）"
+  ]);
+  const paths = new Set(links.map(item => {
+    return item.link;
+  }));
+
+  assert.ok(paths.has("/projects/demo/docs/a/b/c/d/e/demo.ts.html"));
+  assert.ok(paths.has("/projects/demo/docs/a/b/c/d/e/other"));
+});
+
+test("项目扫描在复制之前拦截越界配置和归一化后重复的发布路径", context => {
+  const root = projectFixture(context, {
+    "README.md": "# 示例",
+    "docs/use.md": "# 使用",
+    "docs/use.html": "已发布的静态附件"
+  });
+
+  const project = {
+    id: "demo",
+    text: "示例",
+    entry: {
+      source: "README.md",
+      target: "index.md"
+    },
+    sections: [],
+    repositories: []
+  };
+
+  /**
+   * 仅替换待验证的分区，复用同一份有效的项目入口。
+   * @param {object} section 本轮待校验的分区配置。
+   * @returns {object[]} 扫描结果，遇到配置冲突时抛出错误。
+   */
+  const scan = section => {
+    return resolveProjects(root, [
+      {
+        ...project,
+        sections: [
+          section
+        ]
+      }
+    ]);
+  };
+
+  const guide = {
+    text: "文档",
+    docsDir: "docs",
+    targetDir: "docs"
+  };
+
+  for (const docsDir of [
+    "../docs",
+    "..\\docs",
+    "C:\\docs",
+    "/docs"
+  ]) {
+    assert.throws(() => {
+      return scan({
+        ...guide,
+        docsDir
+      });
+    }, /越界/);
+  }
+
+  assert.throws(() => {
+    return scan(guide);
+  }, /输出路径重复/);
+
+  const other = {
+    source: "docs/use.md",
+    target: "docs/../Index.md"
+  };
+
+  const section = {
+    text: "指南",
+    entries: [
+      other
+    ]
+  };
+
+  assert.throws(() => {
+    return scan(section);
+  }, /输出路径重复/);
+  assert.throws(() => {
+    return resolveProjects(root, [
+      {
+        ...project,
+        entry: {
+          ...other,
+          target: "../index.md"
+        }
+      }
+    ]);
+  }, /越界/);
+  assert.throws(() => {
+    return resolveProjects(root, [
+      project,
+      project
+    ]);
+  }, /ID 重复/);
 });
 
 test("中文及英文关键词能命中文档标题和正文", () => {

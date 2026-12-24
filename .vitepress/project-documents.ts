@@ -88,6 +88,46 @@ function normalizePath(filePath: string): string {
 }
 
 /**
+ * 按统一的分隔符处理配置，避免 Windows 路径在 Linux 上被当作普通文件名。
+ * @param value 站点根目录或当前项目输出目录下的相对路径。
+ * @param label 报错时显示的配置项名称。
+ * @returns 去掉冗余分隔符和相对目录段的路径。
+ */
+function projectPath(value: string, label: string): string {
+  const relative = path.posix.normalize(normalizePath(value)).replace(/\/$/, "");
+
+  if (!value.trim() || path.win32.isAbsolute(value) || (/^[a-z]:/i).test(relative)
+    || relative === ".." || relative.startsWith("../")) {
+    throw new Error(`${label}路径越界或为空：${value}`);
+  }
+
+  return relative;
+}
+
+/**
+ * 读取入口文件和分区根目录之前检查实际位置，避免符号链接指向站点之外。
+ * @param projectRoot 站点仓库根目录。
+ * @param source 已规范化的站内源路径。
+ * @param label 用于定位配置错误的入口类型。
+ * @returns 经校验的源文件或目录绝对路径。
+ */
+function resolveSource(projectRoot: string, source: string, label: string): string {
+  const absolute = path.resolve(projectRoot, source);
+
+  if (!fs.existsSync(absolute)) {
+    throw new Error(`${label}不存在：${source}`);
+  }
+
+  const relative = path.relative(fs.realpathSync(projectRoot), fs.realpathSync(absolute));
+
+  if (!relative || path.isAbsolute(relative) || relative === ".." || relative.startsWith(`..${path.sep}`)) {
+    throw new Error(`${label}路径越界：${source}`);
+  }
+
+  return absolute;
+}
+
+/**
  * 读取简单 Frontmatter 字段，不额外引入 YAML 依赖。
  *
  * 文档可以使用：
@@ -117,7 +157,7 @@ function parseMarkdownMetadata(content: string): IMarkdownMetadata & { heading?:
 
     const value = match[2].trim().replace(/^(["'])(.*)\1$/, "$2");
 
-    if (match[1] === "title") {
+    if (match[1] === "title" && value.trim()) {
       metadata.title = value;
     } else if (match[1] === "order" && value && Number.isFinite(Number(value))) {
       metadata.order = Number(value);
@@ -179,10 +219,14 @@ function resolveEntry(
     projectRoot: string,
     entry: ProjectEntryConfig
 ): IResolvedProjectDocument {
-  const sourcePath = path.resolve(projectRoot, entry.source);
+  const source = projectPath(entry.source, "项目入口");
 
-  if (!fs.existsSync(sourcePath)) {
-    throw new Error(`项目入口不存在：${entry.source}`);
+  const target = projectPath(entry.target, "项目输出").replace(/\.md$/i, ".md");
+
+  const sourcePath = resolveSource(projectRoot, source, "项目入口");
+
+  if (!fs.statSync(sourcePath).isFile() || !target.endsWith(".md")) {
+    throw new Error(`项目入口必须指向文件，输出须为 Markdown：${source} → ${target}`);
   }
 
   const metadata = parseMarkdownMetadata(fs.readFileSync(sourcePath, "utf8"));
@@ -192,12 +236,12 @@ function resolveEntry(
     text: entry.text
       ?? metadata.title
       ?? metadata.heading
-      ?? createFallbackText(path.basename(entry.source)),
-    source: normalizePath(entry.source),
-    target: normalizePath(entry.target),
+      ?? createFallbackText(path.basename(source)),
+    source,
+    target,
     heading: entry.heading,
     newTabLinks: entry.newTabLinks,
-    order: metadata.order ?? createDefaultOrder(path.basename(entry.source))
+    order: metadata.order ?? createDefaultOrder(path.basename(source))
   };
 }
 
@@ -211,7 +255,7 @@ function isIgnored(relativePath: string, ignore: string[]): boolean {
   const normalizedPath = normalizePath(relativePath);
 
   return ignore.some(item => {
-    const normalizedIgnore = normalizePath(item).replace(/\/$/, "");
+    const normalizedIgnore = path.posix.normalize(normalizePath(item)).replace(/\/$/, "");
 
     return normalizedPath === normalizedIgnore
       || normalizedPath.startsWith(`${normalizedIgnore}/`);
@@ -244,29 +288,30 @@ interface ISectionScan {
  * 扫描项目分区并分离菜单与文件清单。非页面文件需要复制，菜单隐藏的页面仍可被访问。
  * @param projectRoot 站点仓库根目录。
  * @param section 分区的源目录、目标目录、排序和过滤规则。
+ * @param entryTargets 已单独配置的入口及其输出路径，自动扫描时避免重复收录。
  * @returns 已排序的目录树和需要复制的全部文件。
  */
-function scanSection(projectRoot: string, section: ProjectSectionConfig): ISectionScan {
-  const {
-    docsDir, targetDir
-  } = section;
-
-  if (!docsDir && !targetDir) {
+function scanSection(
+    projectRoot: string,
+    section: ProjectSectionConfig,
+    entryTargets: ReadonlyMap<string, string>
+): ISectionScan {
+  if (!section.docsDir && !section.targetDir) {
     return {
       items: [],
       files: []
     };
   }
 
-  if (!docsDir || !targetDir) {
+  if (!section.docsDir || !section.targetDir) {
     throw new Error(`项目分组“${section.text}”必须同时配置 docsDir 和 targetDir`);
   }
 
-  const docsRoot = path.resolve(projectRoot, docsDir);
+  const docsDir = projectPath(section.docsDir, "项目文档目录");
 
-  if (!fs.existsSync(docsRoot)) {
-    throw new Error(`项目文档目录不存在：${docsDir}`);
-  }
+  const targetDir = projectPath(section.targetDir, "项目输出");
+
+  const docsRoot = resolveSource(projectRoot, docsDir, "项目文档目录");
 
   if (!fs.statSync(docsRoot).isDirectory()) {
     throw new Error(`项目文档路径不是目录：${docsDir}`);
@@ -289,16 +334,29 @@ function scanSection(projectRoot: string, section: ProjectSectionConfig): ISecti
       withFileTypes: true
     });
 
+    // 目录已有独立首页时，README 仍按自己的文件名发布，两个页面都能被引用。
+    const hasIndex = entries.some(entry => {
+      return entry.isFile() && entry.name.toLowerCase() === "index.md"
+        && !isIgnored(path.posix.join(relativeDir, entry.name), ignore);
+    });
+
+    const inAssets = path.posix.join(targetDir, relativeDir).split("/").includes("assets");
+
     for (const entry of entries) {
 
       // assets 内允许 .agents/.codex 等隐藏目录，附件不进入文档菜单。
-      const isAsset = relativeDir.split("/").includes("assets") || entry.name === "assets";
+      const isAsset = inAssets || entry.name === "assets";
 
       if (entry.name.startsWith(".") && !isAsset) {
         continue;
       }
 
-      const relativePath = normalizePath(path.join(relativeDir, entry.name));
+      // 在 POSIX 文件系统上反斜线可出现在文件名内，不能将它悄悄解释成目录分隔符。
+      if (entry.name.includes("\\")) {
+        throw new Error(`项目文件名包含反斜线：${entry.name}`);
+      }
+
+      const relativePath = path.posix.join(relativeDir, entry.name);
 
       if (isIgnored(relativePath, ignore)) {
         continue;
@@ -345,42 +403,44 @@ function scanSection(projectRoot: string, section: ProjectSectionConfig): ISecti
         continue;
       }
 
-      const source = normalizePath(path.join(docsDir, relativePath));
+      const source = path.posix.join(docsDir, relativePath);
 
-      const targetName = !isAsset && (/^(?:README|index)\.md$/i).test(entry.name)
-        ? "index.md"
-        : entry.name;
+      if (entryTargets.has(source)) {
+        continue;
+      }
 
-      const target = normalizePath(path.join(
-          targetDir,
-          relativeDir,
-          targetName
-      ));
+      const fileName = entry.name.toLowerCase();
 
-      if (isAsset || !entry.name.toLowerCase().endsWith(".md")) {
+      if (isAsset || !fileName.endsWith(".md")) {
         files.push({
           kind: "asset",
           source,
-          target
+          target: path.posix.join(targetDir, relativePath)
         });
 
         continue;
       }
 
+      const isIndex = fileName === "index.md" || (!hasIndex && fileName === "readme.md");
+
+      const targetName = isIndex ? "index.md" : entry.name.replace(/\.md$/i, ".md");
+
       const metadata = parseMarkdownMetadata(fs.readFileSync(sourcePath, "utf8"));
 
       const useHeading = section.menuText !== "filename"
-        || entry.name.toLowerCase() === "overview.md";
+        || fileName === "overview.md";
+
+      const fallback = hasIndex && fileName === "readme.md" ? "README" : createFallbackText(entry.name);
 
       const document: IResolvedProjectDocument = {
         kind: "document",
         text: useHeading
           ? metadata.title
             ?? metadata.heading
-            ?? createFallbackText(entry.name)
-          : createFallbackText(entry.name),
+            ?? fallback
+          : fallback,
         source,
-        target,
+        target: path.posix.join(targetDir, relativeDir, targetName),
         order: metadata.order ?? createDefaultOrder(entry.name)
       };
 
@@ -432,17 +492,52 @@ export function resolveProjects(
       entry
     ];
 
-    const groups = project.sections.map(section => {
-      const scanned = scanSection(projectRoot, section);
+    const entryTargets = new Map<string, string>([
+      [
+        entry.source,
+        entry.target
+      ]
+    ]);
+
+    // 先确定全部显式入口。较早扫描的目录也应跳过其他分区已按独立路径发布的文件。
+    const sections = project.sections.map(section => {
+      const extraEntries = section.entries ?? [];
+
+      const entries = section.entry ? [
+        section.entry,
+        ...extraEntries
+      ] : extraEntries;
 
       const sectionItems: Array<IResolvedProjectDocument | IResolvedProjectGroup> = [];
 
-      if (section.entry) {
-        const sectionEntry = resolveEntry(projectRoot, section.entry);
+      for (const config of entries) {
+        const sectionEntry = resolveEntry(projectRoot, config);
 
+        const previous = entryTargets.get(sectionEntry.source);
+
+        if (previous !== undefined) {
+          if (previous !== sectionEntry.target) {
+            throw new Error(`项目“${project.text}”的入口源文件对应多个输出路径：${sectionEntry.source}`);
+          }
+
+          continue;
+        }
+
+        entryTargets.set(sectionEntry.source, sectionEntry.target);
         sectionItems.push(sectionEntry);
         files.push(sectionEntry);
       }
+
+      return {
+        section,
+        sectionItems
+      };
+    });
+
+    const groups = sections.map(({
+      section, sectionItems
+    }) => {
+      const scanned = scanSection(projectRoot, section, entryTargets);
 
       sectionItems.push(...scanned.items);
       files.push(...scanned.files);
@@ -454,7 +549,26 @@ export function resolveProjects(
         order: defaultOrder,
         items: sectionItems
       };
+    }).filter(group => {
+
+      // 隐藏页和纯附件分区依然参与复制，但没有可访问菜单项时不显示空分组。
+      return group.items.length > 0;
     });
+
+    // VitePress 以小写页面名索引客户端分块，且 Markdown 的产物不能与同路径 HTML 附件冲突。
+    const targets = new Set<string>();
+
+    for (const file of files) {
+      const output = file.kind === "document" ? file.target.replace(/\.md$/, ".html") : file.target;
+
+      const key = output.toLowerCase();
+
+      if (targets.has(key)) {
+        throw new Error(`项目“${project.text}”的输出路径重复：${file.target}`);
+      }
+
+      targets.add(key);
+    }
 
     return {
       id: project.id,

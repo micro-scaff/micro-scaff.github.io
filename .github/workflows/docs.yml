@@ -48,7 +48,7 @@ jobs:
           node-version: 24
 
       # 不提交 package-lock.json 时不能使用 npm ci。
-      # boot 安装站点依赖并按 .gitmodules 补齐外部文档，CI 中不会自动提交或推送。
+      # boot 清理当前检出的 packages，安装依赖并按 .gitmodules 重新拉取文档。CI 不会提交或推送。
       - name: 安装依赖
         run: npm run boot
 

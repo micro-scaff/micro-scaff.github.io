@@ -2,6 +2,9 @@
 import type {
   DefaultTheme
 } from "vitepress";
+import {
+  ssrInterpolate as escapeHtml
+} from "vue/server-renderer";
 
 import path from "node:path";
 
@@ -27,58 +30,98 @@ import type {
 function createDocumentLink(projectId: string, target: string): string {
   const route = target.replaceAll("\\", "/").replace(/(^|\/)index\.md$/, "$1").replace(/\.md$/, "");
 
-  return `/projects/${projectId}/${route}`;
+  const pathname = route.replaceAll(/[?#%]/g, char => {
+    return encodeURIComponent(char);
+  });
+
+  // foo.ts.md 等文件去掉 .md 后会被主题误当作静态资源，显式使用构建后的页面后缀。
+  const suffix = !pathname.endsWith("/") && path.posix.extname(pathname) ? ".html" : "";
+
+  return `/projects/${projectId}/${pathname}${suffix}`;
 }
 
 /**
- * 递归转换扫描器生成的目录树，并保留每一层的展开状态。
+ * 按主题支持的层级生成目录。默认主题只渲染到第五层，超出部分保留路径作为标题前缀。
  * @param projectId 所属项目的路由标识。
- * @param item 扫描得到的单篇文档或目录。
- * @returns VitePress 侧栏可直接使用的节点。
+ * @param items 同级的文档和目录。
+ * @param depth 主题侧栏深度，项目本身是第零层。
+ * @param prefix 超出层级限制时合并到页面标题的子目录路径。
+ * @returns VitePress 侧栏可直接使用的节点列表。
  */
-function createSidebarItem(
+function createSidebarItems(
     projectId: string,
-    item: ResolvedProjectDocument | ResolvedProjectGroup
-): DefaultTheme.SidebarItem {
-  if (item.kind === "document") {
-    return {
-      text: item.text,
-      link: createDocumentLink(projectId, item.target)
-    };
-  }
+    items: Array<ResolvedProjectDocument | ResolvedProjectGroup>,
+    depth = 1,
+    prefix = ""
+): DefaultTheme.SidebarItem[] {
+  const labels = new Set<string>();
 
-  return {
-    text: item.text,
-    collapsed: item.collapsed,
-    items: item.items.map(child => {
-      return createSidebarItem(projectId, child);
-    })
-  };
+  return items.flatMap((item): DefaultTheme.SidebarItem[] => {
+
+    // 默认主题用 v-html 显示标题并将标题作为同级节点的 key。
+    const label = escapeHtml(item.text);
+
+    let text = label;
+
+    let serial = 1;
+
+    while (labels.has(text)) {
+      text = `${label}（${++serial}）`;
+    }
+
+    labels.add(text);
+
+    if (item.kind === "document") {
+      return [
+        {
+          text: prefix + text,
+          link: createDocumentLink(projectId, item.target)
+        }
+      ];
+    }
+
+    if (depth >= 5) {
+      return createSidebarItems(projectId, item.items, depth, `${prefix}${text} / `);
+    }
+
+    return [
+      {
+        text,
+        collapsed: item.collapsed,
+        items: createSidebarItems(projectId, item.items, depth + 1)
+      }
+    ];
+  });
 }
 
 /**
  * 项目菜单完全由 projects.ts 和真实文件目录生成。
+ * @param resolvedProjects 已解析的项目，默认按站点项目配置扫描。
  * @returns 导航入口和全部项目的侧栏，未配置项目时返回 undefined。
  */
-export default function menuProject(): IMenuRules | undefined {
-  const projectRoot = path.resolve(import.meta.dirname, "../..");
-
-  const resolvedProjects = resolveProjects(projectRoot, projects);
-
+export default function menuProject(resolvedProjects = resolveProjects(path.resolve(import.meta.dirname, "../.."), projects)): IMenuRules | undefined {
   if (resolvedProjects.length === 0) {
     return undefined;
   }
 
   const menu = resolvedProjects.map(project => {
+    const text = escapeHtml(project.text);
+
+    if (project.groups.length === 0) {
+      return {
+        text,
+        link: createDocumentLink(project.id, project.entry.target)
+      };
+    }
+
+    // 由主题在匹配当前路由后展开所属项目，其余项目初始折叠。
     return {
-      text: project.text,
-      collapsed: false,
-      items: [
-        createSidebarItem(project.id, project.entry),
-        ...project.groups.map(group => {
-          return createSidebarItem(project.id, group);
-        })
-      ]
+      text,
+      collapsed: true,
+      items: createSidebarItems(project.id, [
+        project.entry,
+        ...project.groups
+      ])
     };
   });
 

@@ -2,6 +2,10 @@
  * 构建期文档目录生成：汇总文章元数据，供首页、文档中心和阅读辅助功能共用。
  * 生成结果属于派生数据；维护时修改采集规则与来源，避免手动编辑生成文件。
  */
+import {
+  marked
+} from "marked";
+
 import fs from "node:fs";
 import path from "node:path";
 import {
@@ -17,6 +21,7 @@ import {
 import {
   parseMarkdownMetadata
 } from "../../.vitepress/project-documents.ts";
+import projects from "../../.vitepress/projects.ts";
 
 const sources = new Map();
 
@@ -150,22 +155,25 @@ function estimateReadingMinutes(content) {
  * @returns {string[]} 可直接访问的关联文章地址。
  */
 function extractRelatedUrls(content, fromUrl, documentByKey) {
-  const text = stripNonReadingBlocks(content).replaceAll(/`+[^`\n]+`+/g, "");
+  const tokens = marked.lexer(stripNonReadingBlocks(content));
 
   const linkedDocuments = new Set();
 
-  for (const match of text.matchAll(/(?<!!)\[[^\]\n]+\]\(\s*(?:<([^>\n]+)>|([^\s)]+))(?:[ \t][^\n)]*)?\)/g)) {
-    const href = match[1] || match[2];
+  // Markdown 解析器能识别地址内的成对括号、空格和引用式链接，避免截断中文文件名。
+  // 项目中指定新窗口打开的站内链接由复制脚本输出成原生 a 标签，也要参与关联。
+  marked.walkTokens(tokens, token => {
+    const href = token.type === "link" ? token.href
+      : token.type === "html" && token.text.match(/^<a\s+href="([^"]+)"/i)?.[1];
 
     if (!href || href.startsWith("#")) {
-      continue;
+      return;
     }
 
     try {
       const url = new URL(href, `https://micro-scaff.github.io${fromUrl}`);
 
       if (url.origin !== "https://micro-scaff.github.io") {
-        continue;
+        return;
       }
 
       const target = documentByKey.get(normalizeDocumentUrl(url.pathname));
@@ -174,7 +182,7 @@ function extractRelatedUrls(content, fromUrl, documentByKey) {
         linkedDocuments.add(target);
       }
     } catch { /* 忽略无法按 URL 解析的链接。 */ }
-  }
+  });
 
   return [
     ...linkedDocuments
@@ -198,6 +206,14 @@ function writeDocumentCatalog(projectRoot) {
 
   const contentsByUrl = new Map();
 
+  // 仅在构建时读取项目配置。页面保留既有分区字段，额外展示项目名以区分同名文档。
+  const projectNames = new Map(projects.map(project => {
+    return [
+      project.id,
+      project.text
+    ];
+  }));
+
   const documents = [
     ...sources
   ].map(([
@@ -205,6 +221,11 @@ function writeDocumentCatalog(projectRoot) {
     source
   ]) => {
     const relative = path.relative(root, target).split(path.sep).join("/");
+
+    const [
+      section,
+      projectId
+    ] = relative.split("/", 2);
 
     const content = fs.readFileSync(target, "utf8");
 
@@ -237,7 +258,8 @@ function writeDocumentCatalog(projectRoot) {
       relative,
       title: readTitle(content, path.basename(target)),
       url,
-      section: labels[relative.split("/", 1)[0]] || "文档",
+      section: labels[section] || "文档",
+      projectName: section === "projects" ? projectNames.get(projectId) : undefined,
       updated,
       readingMinutes: estimateReadingMinutes(content)
     };

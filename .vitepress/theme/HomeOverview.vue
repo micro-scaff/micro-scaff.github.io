@@ -73,7 +73,7 @@ const entries = [
   {
     icon: "project",
     title: "项目实践",
-    description: "从客户端到服务端，记录实际项目与部署方案。",
+    description: "查看即时通讯、桌面工具、跨端应用和网站模板的开发与部署文档。",
     link: "/projects/flow-talk/",
     section: "projects"
   }

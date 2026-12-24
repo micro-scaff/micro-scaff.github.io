@@ -212,6 +212,7 @@ const config = async (): Promise<UserConfig<TSiteThemeConfig>> => {
 
       // 兼容历史文档中的语言别名；无法确定语法的标记按纯文本显示。
       languageAlias: {
+        tree: "txt",
         vu: "vue",
         "xml-dtd": "xml",
         conf: "ini",

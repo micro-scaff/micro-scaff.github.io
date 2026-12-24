@@ -17,3 +17,27 @@
 [submodule "packages/flow-talk-web"]
 	path = packages/flow-talk-web
 	url = https://github.com/micro-scaff/flow-talk-web.git
+
+[submodule "packages/flow-talk"]
+	path = packages/flow-talk
+	url = https://github.com/micro-scaff/flow-talk.git
+
+[submodule "packages/desk-hub"]
+	path = packages/desk-hub
+	url = https://github.com/micro-scaff/desk-hub.git
+
+[submodule "packages/desk-go"]
+	path = packages/desk-go
+	url = https://github.com/micro-scaff/desk-go.git
+
+[submodule "packages/product-gallery"]
+	path = packages/product-gallery
+	url = https://github.com/micro-scaff/product-gallery.git
+
+[submodule "packages/company-website-template"]
+	path = packages/company-website-template
+	url = https://github.com/micro-scaff/company-website-template.git
+
+[submodule "packages/template-vue-mobile-tdesign"]
+	path = packages/template-vue-mobile-tdesign
+	url = https://github.com/micro-scaff/template-vue-mobile-tdesign.git

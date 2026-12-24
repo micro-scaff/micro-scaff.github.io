@@ -1,4 +1,9 @@
 /** 将各项目文档和静态资源复制到站点，按目标页面地址重写正文链接。 */
+import {
+  Lexer,
+  walkTokens
+} from "marked";
+
 import fs from "node:fs";
 import path from "node:path";
 
@@ -41,14 +46,20 @@ function normalizePath(filePath) {
 function splitLink(link) {
   const match = link.match(/^([^?#]*)([?#].*)?$/);
 
-  let pathname = match?.[1] ?? link;
+  const raw = match?.[1] ?? link;
 
-  try {
-    pathname = decodeURI(pathname);
-  } catch {
+  const pathname = raw.split("/").map(segment => {
+    try {
+      const decoded = decodeURIComponent(segment);
 
-    // 文件名可以包含单独的百分号，此时按字面路径查找，避免一条链接中断整个构建。
-  }
+      // 编码后的井号可以属于文件名，编码后的分隔符不应改变目录层级。
+      return (/[/\\]/).test(decoded) || decoded.includes("\0") ? segment : decoded;
+    } catch {
+
+      // 未配对的百分号可能是文件名的一部分，其他路径段仍正常解码。
+      return segment;
+    }
+  }).join("/");
 
   return {
     pathname,
@@ -57,13 +68,25 @@ function splitLink(link) {
 }
 
 /**
+ * 逐段编码磁盘路径，避免文件名中的 #、? 或括号被当成链接语法。
+ * @param {string} filename 已解析的文件路径或分支名。
+ * @returns {string} 保留目录分隔符的链接路径。
+ */
+function encodePath(filename) {
+  return normalizePath(filename).split("/").map(segment => {
+    return encodeURIComponent(segment).replaceAll("(", "%28").replaceAll(")", "%29");
+  }).join("/");
+}
+
+/**
  * 当 Markdown 指向没有复制进站点的源码时，将相对路径转换为 GitHub 链接。
  * 文件使用 blob，目录使用 tree；仓库根目录直接返回仓库首页。
  * @param {object} project 目标项目及其仓库列表。
  * @param {string} sourcePath 被引用文件或目录的绝对路径。
+ * @param {boolean} image 图片使用原始文件地址，普通链接打开仓库浏览页。
  * @returns {string | undefined} 对应的 GitHub 地址，未匹配仓库时为空。
  */
-function createRepositoryLink(project, sourcePath) {
+function createRepositoryLink(project, sourcePath, image) {
   const repository = project.repositories.find(item => {
     const repositoryRoot = path.resolve(projectRoot, item.root);
 
@@ -83,11 +106,19 @@ function createRepositoryLink(project, sourcePath) {
     return repository.url;
   }
 
-  const type = fs.existsSync(sourcePath) && fs.statSync(sourcePath).isDirectory()
-    ? "tree"
-    : "blob";
+  const type = fs.statSync(sourcePath, {
+    throwIfNoEntry: false
+  })?.isDirectory() ? "tree" : "blob";
 
-  return encodeURI(`${repository.url}/${type}/${repository.branch}/${relativePath}`);
+  const target = `${encodePath(repository.branch)}/${encodePath(relativePath)}`;
+
+  if (image && repository.url.startsWith("https://github.com/")) {
+    const name = repository.url.slice("https://github.com/".length);
+
+    return `https://raw.githubusercontent.com/${name}/${target}`;
+  }
+
+  return `${repository.url}/${type}/${target}`;
 }
 
 /**
@@ -100,11 +131,11 @@ function createRepositoryLink(project, sourcePath) {
 function createSiteLink(currentTarget, linkedTarget, suffix) {
   let relativePath = normalizePath(path.relative(path.dirname(currentTarget), linkedTarget));
 
-  if (!relativePath.startsWith(".")) {
+  if (!relativePath.startsWith("../")) {
     relativePath = `./${relativePath}`;
   }
 
-  return `${encodeURI(relativePath)}${suffix}`;
+  return `${encodePath(relativePath)}${suffix}`;
 }
 
 /**
@@ -137,9 +168,232 @@ function createNewTabLink(label, href) {
  * @returns {string} 保留查询参数和锚点的发布地址。
  */
 function createRenderedPageLink(href) {
-  return href.
-      replace(/(^|\/)index\.md(?=[?#]|$)/, "$1").
-      replace(/\.md(?=[?#]|$)/, ".html");
+  const [
+    pathname
+  ] = href.split(/[?#]/, 1);
+
+  const page = pathname.replace(/(^|\/)index\.md$/, "$1").replace(/\.md$/, ".html");
+
+  return page + href.slice(pathname.length);
+}
+
+/**
+ * 生成文档源路径解析器。目录别名只在完整目录段上生效，并优先匹配更深的目录。
+ * 例如聚合仓中的 flow-talk-server/ 实际检出到同级子仓库，切换目录后还需兼容旧文档名。
+ * @param {object} project 归属项目的别名与仓库配置。
+ * @returns {(source: string) => string} 将文档内的相对引用映射到实际检出位置的函数。
+ */
+function createAliasResolver(project) {
+  const aliases = new Map();
+
+  const folders = [];
+
+  const entries = Object.entries(project.linkAliases ?? {});
+
+  for (const [
+    source,
+    target
+  ] of entries) {
+    const from = path.resolve(projectRoot, source);
+
+    const to = path.resolve(projectRoot, target);
+
+    aliases.set(from, to);
+
+    if (fs.statSync(to, {
+      throwIfNoEntry: false
+    })?.isDirectory()) {
+      folders.push({
+        from,
+        to
+      });
+    }
+  }
+
+  const ordered = folders.toSorted((a, b) => {
+    return b.from.length - a.from.length;
+  });
+
+  return source => {
+    if (aliases.has(source)) {
+      return aliases.get(source);
+    }
+
+    const folder = ordered.find(item => {
+      return source.startsWith(`${item.from}${path.sep}`);
+    });
+
+    if (!folder) {
+      return source;
+    }
+
+    const target = path.join(folder.to, path.relative(folder.from, source));
+
+    return aliases.get(target) ?? target;
+  };
+}
+
+/**
+ * 使用 Markdown 词法节点定位原文中的链接，保留表格、引用和代码示例的排版。
+ * 只识别链接节点，遇到代码或 HTML 时越过整个原文片段，避免误改同名示例。
+ * @param {object} block 原始 Markdown 块节点。
+ * @param {Function} rewrite 处理链接或图片节点并返回替换后的 Markdown。
+ * @returns {string} 仅替换链接后的块内容。
+ */
+function rewriteBlock(block, rewrite) {
+  const {
+    raw
+  } = block;
+
+  if (!raw.includes("](")) {
+    return raw;
+  }
+
+  let offset = 0;
+
+  let output = "";
+
+  /**
+   * 仅在当前游标之后匹配节点原文，重复出现的同名链接可各自保留上下文。
+   * @param {string} source 当前词法节点或代码行在源文档中的文本。
+   * @param {string} replacement 需要写入的文本，跳过的示例保持原样。
+   * @returns {void} 无返回值。
+   */
+  function append(source, replacement) {
+    const start = raw.indexOf(source, offset);
+
+    if (start === -1) {
+      return;
+    }
+
+    output += raw.slice(offset, start) + replacement;
+    offset = start + source.length;
+  }
+
+  walkTokens([
+    block
+  ], token => {
+    if (token.type === "escape" && token.raw === "\\[") {
+      append(token.raw, token.raw);
+
+      return;
+    }
+
+    if (!token.raw.includes("](")) {
+      return;
+    }
+
+    if (token.type === "link" || token.type === "image") {
+      append(token.raw, rewrite(token));
+
+      // 链接内容中的图片已在改写标签时处理，避免再次遍历误匹配到下一个同名图片。
+      token.tokens = [];
+
+      return;
+    }
+
+    if ([
+      "code",
+      "codespan",
+      "html"
+    ].includes(token.type)) {
+
+      // 嵌套围栏的节点原文已去除列表缩进或引用符，逐行定位才能避开其中的链接示例。
+      for (const line of token.raw.split("\n")) {
+        if (line.includes("](")) {
+          append(line, line);
+        }
+      }
+    } else if (token.type === "text" && !token.tokens) {
+
+      // 兼容旧版部署指南中未加尖括号的空格文件名。只对能命中发布清单的路径生效。
+      for (const match of token.raw.matchAll(/(!?)\[([^\]\n]+)\]\(([^()\n]+)\)/g)) {
+        const [
+          source,
+          prefix,
+          text,
+          href
+        ] = match;
+
+        if (href.includes(" ")) {
+          append(source, rewrite({
+            type: prefix ? "image" : "link",
+            raw: source,
+            text,
+            href,
+            legacy: true
+          }));
+        }
+      }
+    }
+  });
+
+  return output + raw.slice(offset);
+}
+
+/**
+ * 预先解析整份文档，便于其他页面引用后面的章节。GitHub 会忽略标题中的句点与顿号，
+ * VitePress 则将数字间的点转为短横线，并保留中文顿号。仅记录能唯一定位的标题。
+ * @param {string} content 原始项目 Markdown 文本。
+ * @returns {object} 原始元数据、正文节点、标题别名和换行格式。
+ */
+function parseProjectPage(content) {
+
+  // 词法分析器会统一换行符。正文重写完成后恢复源文档的换行格式及原始元数据。
+  const metadata = content.match(/^\u{FEFF}?---\r?\n[\s\S]*?\r?\n---(?:\r?\n|$)/u)?.[0] ?? "";
+
+  const blocks = Lexer.lex(content.slice(metadata.length));
+
+  const anchors = new Map();
+
+  for (const block of blocks) {
+    if (block.type !== "heading") {
+      continue;
+    }
+
+    const heading = block.text.trim().toLowerCase().replaceAll(/\s+/g, "-");
+
+    const github = heading.replaceAll(/[.、]/g, "");
+
+    // 与无标点标题重名或多个章节得到同一别名时，让原有链接决定落点。
+    anchors.set(github, anchors.has(github) ? undefined : heading);
+  }
+
+  return {
+    metadata,
+    blocks,
+    anchors,
+    crlf: content.includes("\r\n")
+  };
+}
+
+/**
+ * 按目标页的真实标题还原 GitHub 省略的标点，再由 VitePress 生成最终锚点。
+ * @param {string} suffix 已从链接中分离的查询和片段。
+ * @param {object | undefined} page 目标页；附件没有标题表。
+ * @returns {string} 保留查询参数和未匹配锚点的后缀。
+ */
+function resolveFragment(suffix, page) {
+  const position = suffix.indexOf("#");
+
+  if (!page || position === -1) {
+    return suffix;
+  }
+
+  try {
+    const key = decodeURIComponent(suffix.slice(position + 1));
+
+    const heading = page.anchors.get(key);
+
+    if (heading && heading !== key) {
+      return suffix.slice(0, position + 1) + encodePath(heading);
+    }
+  } catch {
+
+    // 外部文档可能把百分号当作普通字符，保持原文。
+  }
+
+  return suffix;
 }
 
 /**
@@ -148,26 +402,21 @@ function createRenderedPageLink(href) {
  * 2. linkAliases 处理旧文件名和目录入口；
  * 3. 未复制的仓库源码跳转到 GitHub；
  * 4. HTTP、mailto、锚点等外部链接保持不变。
- * @param {string} content 原始文档内容。
+ * @param {object} page 已解析的文档节点和标题索引。
  * @param {object} document 当前页面及其标题、链接配置。
  * @param {object} project 归属项目的别名与仓库配置。
  * @param {Map<string, string>} sourceMap 源文件到发布文件的绝对路径映射。
+ * @param {object} context 项目内共享的目录别名和已解析的页面。
  * @returns {string} 更新链接和标题后的 Markdown。
  */
-function rewriteMarkdown(content, document, project, sourceMap) {
+function rewriteMarkdown(page, document, project, sourceMap, context = {}) {
+  const {
+    resolveAlias = createAliasResolver(project), pages
+  } = context;
+
   const currentSource = path.resolve(projectRoot, document.source);
 
   const currentTarget = path.resolve(outputRoot, project.id, document.target);
-
-  const aliases = new Map(Object.entries(project.linkAliases ?? {}).map(([
-    source,
-    target
-  ]) => {
-    return [
-      path.resolve(projectRoot, source),
-      path.resolve(projectRoot, target)
-    ];
-  }));
 
   const newTabLinks = new Set((document.newTabLinks ?? []).map(link => {
     const {
@@ -177,63 +426,96 @@ function rewriteMarkdown(content, document, project, sourceMap) {
     return path.resolve(path.dirname(currentSource), pathname);
   }));
 
-  const rewrittenContent = content.replaceAll(
-      /(!?)\[([^\]]*)\]\(([^)]+)\)/g,
-      (match, imagePrefix, label, link) => {
-        const trimmedLink = link.trim();
+  /**
+   * 先检查站点已发布的页面与目录首页，未复制的源码再跳转到对应仓库。
+   * @param {object} token 已解析的链接或图片节点，href 已移除 Markdown 的尖括号和转义。
+   * @returns {string} 保留查询与锚点的链接，外部地址和当前页定位保持原样。
+   */
+  function rewriteLink(token) {
+    const {
+      href, raw, text, title
+    } = token;
 
-        if (
-          !trimmedLink
-        || trimmedLink.startsWith("#")
-        || (/^[a-z][a-z\d+.-]*:/i).test(trimmedLink)
-        || trimmedLink.startsWith("//")
-        ) {
-          return match;
-        }
+    const image = token.type === "image";
 
-        const {
-          pathname, suffix
-        } = splitLink(trimmedLink);
+    const label = !image && text.includes("![")
+      ? rewriteBlock({
+        type: "text",
+        raw: text,
+        tokens: token.tokens
+      }, rewriteLink)
+      : text;
 
-        const resolvedSource = path.resolve(path.dirname(currentSource), pathname);
+    if (!image && href?.startsWith("#")) {
+      const fragment = resolveFragment(href, page);
 
-        const aliasedSource = aliases.get(resolvedSource) ?? resolvedSource;
-
-        const linkedTarget = sourceMap.get(aliasedSource);
-
-        if (linkedTarget) {
-          const siteLink = createSiteLink(currentTarget, linkedTarget, suffix);
-
-          if (!imagePrefix && newTabLinks.has(resolvedSource)) {
-            return createNewTabLink(label, createRenderedPageLink(siteLink));
-          }
-
-          return `${imagePrefix}[${label}](${siteLink})`;
-        }
-
-        const repositoryLink = createRepositoryLink(project, resolvedSource);
-
-        if (repositoryLink) {
-          const href = `${repositoryLink}${suffix}`;
-
-          if (!imagePrefix && newTabLinks.has(resolvedSource)) {
-            return createNewTabLink(label, href);
-          }
-
-          return `${imagePrefix}[${label}](${href})`;
-        }
-
-        return match;
+      if (fragment !== href) {
+        return raw.replace(`](${href}`, () => {
+          return `](${fragment}`;
+        });
       }
-  );
+    }
 
-  if (!document.heading) {
-    return rewrittenContent;
+    if (!href || (/^(?:[a-z][a-z\d+.-]*:|[/#?])/i).test(href)) {
+      return label === text ? raw : raw.replace(text, () => {
+        return label;
+      });
+    }
+
+    const {
+      pathname, suffix
+    } = splitLink(href);
+
+    const source = path.resolve(path.dirname(currentSource), pathname);
+
+    const target = resolveAlias(source);
+
+    const linkedTarget = sourceMap.get(target)
+      ?? sourceMap.get(path.join(target, "index.md"))
+      ?? sourceMap.get(path.join(target, "README.md"));
+
+    if (!linkedTarget && token.legacy) {
+      return raw;
+    }
+
+    const address = linkedTarget
+      ? createSiteLink(currentTarget, linkedTarget, resolveFragment(suffix, pages?.get(linkedTarget)))
+      : createRepositoryLink(project, target, image);
+
+    if (!address) {
+      return raw;
+    }
+
+    const url = linkedTarget ? address : address + suffix;
+
+    if (!image && newTabLinks.has(source)) {
+      return createNewTabLink(label, linkedTarget ? createRenderedPageLink(url) : url);
+    }
+
+    const description = title ? ` "${title.replaceAll("\"", "\\\"")}"` : "";
+
+    return `${image ? "!" : ""}[${label}](${url}${description})`;
   }
 
-  return rewrittenContent.replace(/^# .+$/m, () => {
-    return `# ${document.heading}`;
+  const {
+    metadata, blocks, crlf
+  } = page;
+
+  const heading = document.heading && blocks.find(block => {
+    return block.type === "heading" && block.depth === 1;
   });
+
+  const body = blocks.map(block => {
+    if (block === heading) {
+      return block.raw.replace(/^# .+$/m, () => {
+        return `# ${document.heading}`;
+      });
+    }
+
+    return rewriteBlock(block, rewriteLink);
+  }).join("");
+
+  return metadata + (crlf ? body.replaceAll("\n", "\r\n") : body);
 }
 
 /**
@@ -242,7 +524,11 @@ function rewriteMarkdown(content, document, project, sourceMap) {
  * @returns {void} 无返回值。
  */
 function copyProject(project) {
+  const resolveAlias = createAliasResolver(project);
+
   const sourceMap = new Map();
+
+  const pages = new Map();
 
   const targetPaths = new Set();
 
@@ -267,6 +553,10 @@ function copyProject(project) {
       throw new Error(`项目“${project.text}”的输出路径重复：${file.target}`);
     }
 
+    if (file.kind === "document") {
+      pages.set(targetPath, parseProjectPage(fs.readFileSync(sourcePath, "utf8")));
+    }
+
     sourceMap.set(sourcePath, targetPath);
     targetPaths.add(targetPath);
   }
@@ -282,11 +572,13 @@ function copyProject(project) {
 
     if (file.kind === "document") {
       registerDocument(sourcePath, targetPath);
-      const content = fs.readFileSync(sourcePath, "utf8");
 
       fs.writeFileSync(
           targetPath,
-          rewriteMarkdown(content, file, project, sourceMap)
+          rewriteMarkdown(pages.get(targetPath), file, project, sourceMap, {
+            resolveAlias,
+            pages
+          })
       );
 
       continue;
@@ -348,3 +640,7 @@ export default function copyProjectDocs() {
     copyProject(project);
   }
 }
+
+export {
+  parseProjectPage, rewriteMarkdown
+};

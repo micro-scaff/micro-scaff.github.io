@@ -32,6 +32,9 @@ import type {
   CatalogDocument
 } from "./document-catalog";
 import {
+  createDocumentMatcher
+} from "./document-search";
+import {
   documentSections
 } from "../document-visibility";
 import {
@@ -269,15 +272,6 @@ const viewCounts = computed(() => {
 });
 
 /**
- * 统一标题与查询词的全半角和大小写。
- * @param value 标题、文件名或查询词。
- * @returns 适合逐词匹配的文本。
- */
-const normalizeText = (value: string): string => {
-  return value.normalize("NFKC").toLocaleLowerCase("zh-CN");
-};
-
-/**
  * 将活动和更新时间转换为统一的排序值。
  * @param value 日期字符串、毫秒时间戳或空值。
  * @returns 毫秒时间戳，缺失或无效日期返回零。
@@ -303,7 +297,7 @@ const stablePathOrder = (a: IEntry, b: IEntry): number => {
 };
 
 const filteredEntries = computed(() => {
-  const terms = normalizeText(query.value).trim().split(/\s+/).filter(Boolean);
+  const matchesQuery = createDocumentMatcher(query.value);
 
   const matches = entries.value.filter(({
     doc
@@ -312,11 +306,7 @@ const filteredEntries = computed(() => {
       return false;
     }
 
-    const title = normalizeText(`${doc.title} ${doc.relative.split("/").pop()?.replace(/\.md$/i, "") ?? ""}`);
-
-    return terms.every(term => {
-      return title.includes(term);
-    });
+    return matchesQuery(doc);
   });
 
   matches.sort((a, b) => {
@@ -413,7 +403,7 @@ function confirmClearHistory(): void {
       >
         <div class="center-controls">
           <label class="center-input">
-            <span>标题筛选</span>
+            <span>文档筛选</span>
             <span class="search-field">
               <svg
                 width="18"
@@ -435,7 +425,7 @@ function confirmClearHistory(): void {
                 v-model="query"
                 type="search"
                 autocomplete="off"
-                placeholder="输入文档标题或文件名"
+                placeholder="输入标题、文件名或项目名"
               />
             </span>
           </label>
@@ -536,7 +526,7 @@ function confirmClearHistory(): void {
                 name="file"
                 :size="16"
               />
-              <span>{{ entry.doc.section }}</span>
+              <span>{{ entry.doc.section }}{{ entry.doc.projectName ? ` · ${entry.doc.projectName}` : "" }}</span>
               <UiIcon
                 class="card-arrow"
                 name="arrow"
