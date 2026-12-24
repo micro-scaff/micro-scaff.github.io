@@ -472,20 +472,80 @@ function chooseCommonSubtool(id: TCommonToolId): void {
   --tool-surface: var(--ms-surface, var(--vp-c-bg));
   --tool-muted: var(--ms-surface-muted, var(--vp-c-bg-soft));
   --tool-border: var(--ms-border, var(--vp-c-divider));
-  max-width: 1200px; width: 100%; margin: 0 auto; padding: 56px 32px 72px; color: var(--vp-c-text-1);
+
+  margin: 0 auto;
+  padding: 56px 32px 72px;
+  width: 100%;
+  max-width: 1200px;
+  color: var(--vp-c-text-1);
 }
+
 /* 隐藏工具页外层的导航和页脚，保留原工作区实例及其编辑状态。 */
-:global(html.ms-toolbox-standalone .ms-developer-tools-page > :not(.VPContent)) { display: none; }
-:global(html.ms-toolbox-standalone .ms-developer-tools-page > .VPContent) { margin: 0; padding: 0; }
-:global(html.ms-toolbox-standalone .ms-developer-tools-page .developer-toolbox:not(.is-standalone)) { visibility: hidden; }
-.developer-toolbox.is-standalone { padding: clamp(8px, 2vw, 24px); }
-.is-standalone .toolbox-panel.is-page-fullscreen { inset: 0; }
-.toolbox-intro { margin-bottom: 30px; }
-.toolbox-eyebrow { display: flex; align-items: center; gap: 8px; color: var(--vp-c-brand-1); font-size: 12px; font-weight: 700; letter-spacing: .12em; }
-.toolbox-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--vp-c-brand-1); }
-.toolbox-intro h1 { margin: 12px 0 8px; color: var(--vp-c-text-1); font-size: clamp(29px, 4vw, 42px); font-weight: 700; letter-spacing: -.035em; line-height: 1.25; }
-.toolbox-intro p, .toolbox-panel-header p { color: var(--vp-c-text-2); line-height: 1.7; font-size: 14px; }
-.toolbox-nav { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; margin-bottom: 28px; }
+:global(html.ms-toolbox-standalone .ms-developer-tools-page > :not(.VPContent)) {
+  display: none;
+}
+
+:global(html.ms-toolbox-standalone .ms-developer-tools-page > .VPContent) {
+  margin: 0;
+  padding: 0;
+}
+
+:global(html.ms-toolbox-standalone .ms-developer-tools-page .developer-toolbox:not(.is-standalone)) {
+  visibility: hidden;
+}
+
+.developer-toolbox.is-standalone {
+  padding: clamp(8px, 2vw, 24px);
+}
+
+.is-standalone .toolbox-panel.is-page-fullscreen {
+  inset: 0;
+}
+
+.toolbox-intro {
+  margin-bottom: 30px;
+}
+
+.toolbox-eyebrow {
+  display: flex;
+  align-items: center;
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.12em;
+  color: var(--vp-c-brand-1);
+  gap: 8px;
+}
+
+.toolbox-dot {
+  border-radius: 50%;
+  background: var(--vp-c-brand-1);
+  width: 8px;
+  height: 8px;
+}
+
+.toolbox-intro h1 {
+  margin: 12px 0 8px;
+  line-height: 1.25;
+  font-size: clamp(29px, 4vw, 42px);
+  font-weight: 700;
+  letter-spacing: -0.035em;
+  color: var(--vp-c-text-1);
+}
+
+.toolbox-intro p,
+.toolbox-panel-header p {
+  line-height: 1.7;
+  font-size: 14px;
+  color: var(--vp-c-text-2);
+}
+
+.toolbox-nav {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+  margin-bottom: 28px;
+}
+
 .toolbox-nav-card {
   display: flex;
   align-items: center;
@@ -495,41 +555,157 @@ function chooseCommonSubtool(id: TCommonToolId): void {
   background: var(--tool-surface);
   width: 100%;
   min-width: 0;
-  text-align: left;
   cursor: pointer;
-  transition: border-color 150ms, background-color 150ms;
+  text-align: left;
+  transition:
+    border-color 150ms,
+    background-color 150ms;
   gap: 12px;
 }
-.toolbox-nav-card:hover { border-color: var(--vp-c-brand-1); }
-.toolbox-nav-card[aria-pressed="true"] { border-color: var(--vp-c-brand-1); background: var(--vp-c-brand-soft); }
-.toolbox-nav-icon { display: grid; place-items: center; flex: 0 0 44px; height: 44px; color: var(--vp-c-brand-1); background: var(--vp-c-brand-soft); border-radius: 8px; }
-.toolbox-nav-copy { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
-.toolbox-nav-copy strong { font-weight: 650; font-size: 15px; }
-.toolbox-nav-copy span { font-size: 12px; line-height: 1.5; color: var(--vp-c-text-2); }
-.toolbox-panel { background: var(--tool-surface); border: 1px solid var(--tool-border); border-radius: var(--ms-radius-lg, 16px); padding: 26px; min-width: 0; }
-.toolbox-panel-header { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding-bottom: 20px; margin-bottom: 22px; border-bottom: 1px solid var(--tool-border); }
-.toolbox-panel-header h2 { color: var(--vp-c-text-1); font-size: 22px; font-weight: 650; line-height: 1.35; margin: 0 0 5px; }
-.toolbox-panel-actions { display: flex; align-items: center; gap: 8px; flex-shrink: 0; flex-wrap: wrap; }
-.toolbox-panel-header > div:first-child { min-width: 0; }
-.toolbox-fullscreen-btn { display: inline-flex; align-items: center; justify-content: center; gap: 6px; }
-.toolbox-fullscreen-btn:is([aria-pressed="true"], [aria-expanded="true"]) { border-color: var(--vp-c-brand-1); color: var(--vp-c-brand-1); background: var(--vp-c-brand-soft); }
+
+.toolbox-nav-card:hover {
+  border-color: var(--vp-c-brand-1);
+}
+
+.toolbox-nav-card[aria-pressed="true"] {
+  border-color: var(--vp-c-brand-1);
+  background: var(--vp-c-brand-soft);
+}
+
+.toolbox-nav-icon {
+  display: grid;
+  flex: 0 0 44px;
+  border-radius: 8px;
+  background: var(--vp-c-brand-soft);
+  height: 44px;
+  color: var(--vp-c-brand-1);
+  place-items: center;
+}
+
+.toolbox-nav-copy {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+}
+
+.toolbox-nav-copy strong {
+  font-size: 15px;
+  font-weight: 650;
+}
+
+.toolbox-nav-copy span {
+  line-height: 1.5;
+  font-size: 12px;
+  color: var(--vp-c-text-2);
+}
+
+.toolbox-panel {
+  padding: 26px;
+  border: 1px solid var(--tool-border);
+  border-radius: var(--ms-radius-lg, 16px);
+  background: var(--tool-surface);
+  min-width: 0;
+}
+
+.toolbox-panel-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 22px;
+  padding-bottom: 20px;
+  border-bottom: 1px solid var(--tool-border);
+  gap: 12px;
+}
+
+.toolbox-panel-header h2 {
+  margin: 0 0 5px;
+  line-height: 1.35;
+  font-size: 22px;
+  font-weight: 650;
+  color: var(--vp-c-text-1);
+}
+
+.toolbox-panel-actions {
+  display: flex;
+  flex-shrink: 0;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.toolbox-panel-header > div:first-child {
+  min-width: 0;
+}
+
+.toolbox-fullscreen-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+}
+
+.toolbox-fullscreen-btn:is([aria-pressed="true"], [aria-expanded="true"]) {
+  border-color: var(--vp-c-brand-1);
+  background: var(--vp-c-brand-soft);
+  color: var(--vp-c-brand-1);
+}
+
 /* 两个全屏选项共用一个操作入口，窄屏下也不会挤压工具标题。 */
-.toolbox-fullscreen-menu { position: relative; flex: none; }
+.toolbox-fullscreen-menu {
+  flex: none;
+  position: relative;
+}
+
 .toolbox-fullscreen-options {
-  position: absolute; top: calc(100% + 8px); right: 0; z-index: 5;
-  min-width: 188px; max-width: calc(100vw - 48px); padding: 6px;
-  border: 1px solid var(--tool-border); border-radius: var(--ms-radius-md);
-  background: var(--tool-surface); box-shadow: var(--ms-shadow-popover);
+  position: absolute;
+  top: calc(100% + 8px);
+  right: 0;
+  z-index: 5;
+  padding: 6px;
+  border: 1px solid var(--tool-border);
+  border-radius: var(--ms-radius-md);
+  box-shadow: var(--ms-shadow-popover);
+  background: var(--tool-surface);
+  min-width: 188px;
+  max-width: calc(100vw - 48px);
 }
+
 .toolbox-fullscreen-options button {
-  display: flex; flex-direction: column; align-items: flex-start; justify-content: center;
-  width: 100%; min-height: var(--ms-form-height); padding: 8px var(--ms-form-padding);
-  border-radius: var(--ms-form-radius); text-align: left; cursor: pointer;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: center;
+  padding: 8px var(--ms-form-padding);
+  border-radius: var(--ms-form-radius);
+  width: 100%;
+  min-height: var(--ms-form-height);
+  cursor: pointer;
+  text-align: left;
 }
-.toolbox-fullscreen-options button strong { font-size: 13px; font-weight: 600; line-height: var(--ms-form-line-height); }
-.toolbox-fullscreen-options button span { font-size: 12px; line-height: 18px; color: var(--vp-c-text-2); }
-.toolbox-fullscreen-options button:hover { background: var(--vp-c-brand-soft); color: var(--vp-c-brand-1); }
-.toolbox-fullscreen-options button:focus-visible { outline: 2px solid var(--vp-c-brand-1); outline-offset: -2px; }
+
+.toolbox-fullscreen-options button strong {
+  line-height: var(--ms-form-line-height);
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.toolbox-fullscreen-options button span {
+  line-height: 18px;
+  font-size: 12px;
+  color: var(--vp-c-text-2);
+}
+
+.toolbox-fullscreen-options button:hover {
+  background: var(--vp-c-brand-soft);
+  color: var(--vp-c-brand-1);
+}
+
+.toolbox-fullscreen-options button:focus-visible {
+  outline: 2px solid var(--vp-c-brand-1);
+  outline-offset: -2px;
+}
+
 .toolbox-local {
   display: inline-flex;
   align-items: center;
@@ -546,21 +722,28 @@ function chooseCommonSubtool(id: TCommonToolId): void {
   color: var(--vp-c-text-2);
   gap: 6px;
 }
+
 .toolbox-panel:is(.is-fullscreen, :fullscreen) {
   display: flex;
   flex-direction: column;
-  width: 100%;
-  height: 100vh;
-  height: 100dvh;
   margin: 0;
   padding: clamp(16px, 2.2vw, 32px);
   border: 0;
   border-radius: 0;
   background: var(--tool-surface);
+  width: 100%;
+  height: 100vh;
+  height: 100dvh;
   overflow: auto;
   overscroll-behavior: contain;
 }
-.toolbox-panel.is-viewport-fullscreen { position: fixed; z-index: 1000; inset: 0; }
+
+.toolbox-panel.is-viewport-fullscreen {
+  position: fixed;
+  z-index: 1000;
+  inset: 0;
+}
+
 /* 页面全屏只占据顶部网站导航以下的区域；导航及其菜单仍可操作。 */
 .toolbox-panel.is-page-fullscreen {
   position: fixed;
@@ -568,22 +751,55 @@ function chooseCommonSubtool(id: TCommonToolId): void {
   inset: calc(var(--vp-nav-height, 64px) + var(--vp-layout-top-height, 0px)) 0 0;
   height: auto;
 }
-:global(html.ms-toolbox-page-fullscreen .VPNav) { position: fixed; }
-.toolbox-panel:fullscreen::backdrop { background: var(--tool-surface); }
+
+:global(html.ms-toolbox-page-fullscreen .VPNav) {
+  position: fixed;
+}
+
+.toolbox-panel:fullscreen::backdrop {
+  background: var(--tool-surface);
+}
+
 .toolbox-panel.is-fullscreen .toolbox-panel-header {
+  flex: none;
   position: sticky;
   top: 0;
   z-index: 2;
-  flex: none;
-  background: var(--tool-surface);
+  margin-bottom: 16px;
   padding-top: 4px;
   padding-bottom: 12px;
-  margin-bottom: 16px;
+  background: var(--tool-surface);
 }
-.toolbox-notice { margin-top: 12px; padding: 10px 12px; border: 1px solid var(--tool-border); border-radius: 8px; font-size: 13px; line-height: 1.6; overflow-wrap: anywhere; }
-.toolbox-notice.success { background: var(--vp-c-brand-soft); border-color: transparent; color: var(--vp-c-brand-1); }
-.toolbox-notice.error { background: var(--vp-c-danger-soft); border-color: transparent; color: var(--vp-c-danger-1); }
-.toolbox-footer { margin-top: 18px; color: var(--vp-c-text-2); font-size: 12px; line-height: 1.6; text-align: center; }
+
+.toolbox-notice {
+  margin-top: 12px;
+  padding: 10px 12px;
+  border: 1px solid var(--tool-border);
+  border-radius: 8px;
+  line-height: 1.6;
+  font-size: 13px;
+  overflow-wrap: anywhere;
+}
+
+.toolbox-notice.success {
+  border-color: transparent;
+  background: var(--vp-c-brand-soft);
+  color: var(--vp-c-brand-1);
+}
+
+.toolbox-notice.error {
+  border-color: transparent;
+  background: var(--vp-c-danger-soft);
+  color: var(--vp-c-danger-1);
+}
+
+.toolbox-footer {
+  margin-top: 18px;
+  line-height: 1.6;
+  font-size: 12px;
+  text-align: center;
+  color: var(--vp-c-text-2);
+}
 
 @media (min-width: 1040px) {
   .toolbox-nav {
@@ -604,31 +820,118 @@ function chooseCommonSubtool(id: TCommonToolId): void {
     text-wrap: balance;
   }
 }
-@media (max-width: 900px) { .toolbox-nav { grid-template-columns: repeat(2, minmax(0,1fr)); } .developer-toolbox { padding: 40px 24px 56px; } }
-@media (max-width: 640px) {
-  .developer-toolbox { padding: 28px 16px 40px; }
-  .toolbox-intro { margin-bottom: 22px; }
-  .toolbox-nav { gap: 8px; margin-bottom: 18px; }
-  .toolbox-nav-card { padding: 12px; gap: 8px; }
-  .toolbox-nav-icon { flex-basis: 32px; height: 32px; }
-  .toolbox-nav-icon svg { width: 18px; height: 18px; }
-  .toolbox-nav-copy strong { font-size: 13px; }
-  .toolbox-nav-copy span { font-size: 12px; }
-  .toolbox-panel { padding: 16px; }
-  .toolbox-panel-header { margin-bottom: 16px; padding-bottom: 16px; }
-  .toolbox-panel-header { flex-wrap: wrap; }
-  .toolbox-panel.can-fullscreen .toolbox-panel-actions { margin-left: auto; position: relative; }
-  /* 窄屏以整组头部操作为锚点，避免菜单从前方按钮向左展开时超出视口。 */
-  .toolbox-fullscreen-menu { position: static; }
-  .toolbox-panel-header h2 { font-size: 20px; }
-  .toolbox-local { font-size: 12px; min-height: var(--ms-form-height); }
-  /* 计数页将本地处理标识与标题并排，说明文字独占下一行。 */
-  .toolbox-panel-header.is-object-count { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 4px 8px; }
-  .toolbox-panel-header.is-object-count > div:first-child { display: contents; }
-  .toolbox-panel-header.is-object-count h2 { margin: 0; }
-  .toolbox-panel-header.is-object-count p { grid-column: 1 / -1; }
-  .toolbox-panel-header.is-object-count .toolbox-panel-actions { grid-area: 1 / 2; }
-  .toolbox-panel-header.is-object-count .toolbox-local { padding: 4px 8px; min-height: 30px; }
+
+@media (max-width: 900px) {
+  .toolbox-nav {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .developer-toolbox {
+    padding: 40px 24px 56px;
+  }
 }
-@media (max-width: 370px) { .toolbox-nav { grid-template-columns: minmax(0, 1fr); } }
+
+@media (max-width: 640px) {
+  .developer-toolbox {
+    padding: 28px 16px 40px;
+  }
+
+  .toolbox-intro {
+    margin-bottom: 22px;
+  }
+
+  .toolbox-nav {
+    gap: 8px;
+    margin-bottom: 18px;
+  }
+
+  .toolbox-nav-card {
+    padding: 12px;
+    gap: 8px;
+  }
+
+  .toolbox-nav-icon {
+    flex-basis: 32px;
+    height: 32px;
+  }
+
+  .toolbox-nav-icon svg {
+    width: 18px;
+    height: 18px;
+  }
+
+  .toolbox-nav-copy strong {
+    font-size: 13px;
+  }
+
+  .toolbox-nav-copy span {
+    font-size: 12px;
+  }
+
+  .toolbox-panel {
+    padding: 16px;
+  }
+
+  .toolbox-panel-header {
+    margin-bottom: 16px;
+    padding-bottom: 16px;
+  }
+
+  .toolbox-panel-header {
+    flex-wrap: wrap;
+  }
+
+  .toolbox-panel.can-fullscreen .toolbox-panel-actions {
+    position: relative;
+    margin-left: auto;
+  }
+
+  /* 窄屏以整组头部操作为锚点，避免菜单从前方按钮向左展开时超出视口。 */
+  .toolbox-fullscreen-menu {
+    position: static;
+  }
+
+  .toolbox-panel-header h2 {
+    font-size: 20px;
+  }
+
+  .toolbox-local {
+    min-height: var(--ms-form-height);
+    font-size: 12px;
+  }
+
+  /* 计数页将本地处理标识与标题并排，说明文字独占下一行。 */
+  .toolbox-panel-header.is-object-count {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 4px 8px;
+  }
+
+  .toolbox-panel-header.is-object-count > div:first-child {
+    display: contents;
+  }
+
+  .toolbox-panel-header.is-object-count h2 {
+    margin: 0;
+  }
+
+  .toolbox-panel-header.is-object-count p {
+    grid-column: 1 / -1;
+  }
+
+  .toolbox-panel-header.is-object-count .toolbox-panel-actions {
+    grid-area: 1 / 2;
+  }
+
+  .toolbox-panel-header.is-object-count .toolbox-local {
+    padding: 4px 8px;
+    min-height: 30px;
+  }
+}
+
+@media (max-width: 370px) {
+  .toolbox-nav {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
 </style>

@@ -35,7 +35,7 @@
 
 手机端可直接拍照或从相册选图，总数显示在图片上方。无法创建位图或使用 OffscreenCanvas 时，页面会先缩小图片，再将像素交给工作线程做轮廓和端面计数。通用检测还需要 WebAssembly 和 WebGL 2，首次使用时从本站加载模型和运行库（合计约 22 MB）。[MediaPipe 原始模型](https://storage.googleapis.com/mediapipe-models/object_detector/efficientdet_lite2/int8/1/efficientdet_lite2.tflite)保存在 `public/models/efficientdet_lite2_int8.tflite`，构建时在 `models/` 下附带 Apache 2.0 许可证和第三方声明。
 
-运行 `npm exec -- tsc -p .vitepress/theme/toolbox` 可检查工具箱的 TypeScript 模块和 Worker，运行 `npm run docs:check` 可完成生产构建与自动化回归测试。
+站点统一使用根目录的 [tsconfig.json](./tsconfig.json)。首次准备好外部仓库后，先运行 `npm run copy:md` 生成文档目录，再运行 `npm run typecheck` 检查 VitePress 配置、主题、Vue 模板、工具箱和 Worker。运行 `npm run docs:check` 可完成生产构建、类型检查与自动化回归测试。
 
 ## 代码规范
 
@@ -51,7 +51,9 @@
 npm run update:packages
 ```
 
-脚本会把每个仓库的 push 地址设置为 `no_push_allowed`，用于避免本地误推。
+`npm run boot` 会先安装依赖，再复用上述更新流程。已有仓库采用快进更新，保留本地文件。脚本会把每个外部仓库的 push 地址设置为 `no_push_allowed`，用于避免本地误推。
+
+本地更新完成后，脚本会自动提交并推送 `packages` 指针和 `.gitmodules` 的变化。在 CI 或暂存区已有改动时，会跳过自动提交和推送。
 
 ## 添加子模块
 

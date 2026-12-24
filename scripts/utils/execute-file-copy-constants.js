@@ -1,12 +1,7 @@
-import path from "path";
-import { fileURLToPath } from "url";
+/** 文档复制入口共用的项目根目录和 npm 包元数据文件名。 */
+import path from "node:path";
 
-const __filename = fileURLToPath(import.meta.url);
-const __dirname = path.dirname(__filename);
-
-// 当前文件在 scripts/utils 下，所以向上两级就是项目根目录。
-export const projectRoot = path.resolve(__dirname, "../../");
+export const projectRoot = path.resolve(import.meta.dirname, "../..");
 
 export const readmeFileName = "README.md";
 export const packageJsonFileName = "package.json";
-

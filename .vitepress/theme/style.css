@@ -1,7 +1,4 @@
-/**
- * Customize default theme styling by overriding CSS variables:
- * https://github.com/vuejs/vitepress/blob/main/src/client/theme-default/styles/vars.css
- */
+/** 定义 VitePress 明暗主题变量、基础排版和全站交互样式。 */
 
 :root {
   --vp-c-default-2: var(--vp-c-gray-2);
@@ -10,7 +7,7 @@
   --vp-c-default-soft: var(--vp-c-gray-soft);
 
   /* 微紫中性色搭配靛蓝品牌色；所有内容区、导航及预览共用语义令牌。 */
-  --ms-surface: #ffffff;
+  --ms-surface: #fff;
   --ms-surface-muted: #f7f7fc;
   --ms-surface-subtle: #f0f1fa;
   --ms-border: #e2e4ef;
@@ -32,6 +29,7 @@
   --ms-brand-outline: rgb(79 70 229 / 24%);
   --ms-motion-fast: 160ms;
   --ms-font-caption: 0.8125rem;
+
   /* 表单尺寸：同一行输入框、普通操作按钮、状态块共用高度；紧凑操作可用 32px。 */
   --ms-form-height: 44px;
   --ms-form-compact-height: 32px;
@@ -43,8 +41,7 @@
   --ms-form-color-scheme: light;
   --ms-icon-size: 20px;
   --ms-reading-leading: 1.85;
-
-  --vp-font-family-base: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif;
+  --vp-font-family-base: "Inter", -apple-system, blinkmacsystemfont, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif;
   --vp-c-brand-1: #4f46e5;
   --vp-c-brand-2: #4338ca;
   --vp-c-brand-3: var(--ms-brand-fill);
@@ -130,20 +127,20 @@
  */
 :root select:not([multiple]):not([size]),
 :root select:not([multiple])[size="1"] {
-  appearance: none;
   box-sizing: border-box;
+  background-image: var(--ms-select-arrow);
+  background-position: right var(--ms-form-padding) center;
+  background-repeat: no-repeat;
+  background-size: 12px 12px;
   min-width: 0;
   max-width: 100%;
   min-height: var(--ms-form-height);
+  line-height: var(--ms-form-line-height);
+  cursor: pointer;
+  appearance: none;
   padding-block: 8px;
   padding-inline: var(--ms-form-padding) calc(var(--ms-form-padding) * 2 + 16px);
-  line-height: var(--ms-form-line-height);
-  background-image: var(--ms-select-arrow);
-  background-size: 12px 12px;
-  background-repeat: no-repeat;
-  background-position: right var(--ms-form-padding) center;
   color-scheme: var(--ms-form-color-scheme);
-  cursor: pointer;
 }
 
 :root [dir="rtl"] select:not([multiple]):not([size]),
@@ -237,8 +234,7 @@
 @media (max-width: 1279px) {
   .Layout .VPLocalNavOutlineDropdown .items {
     grid-template-columns: minmax(0, 1fr);
-    overflow-x: hidden;
-    overflow-y: auto;
+    overflow: hidden auto;
   }
 
   .Layout .VPLocalNavOutlineDropdown .outline {
@@ -247,9 +243,9 @@
   }
 
   .Layout .VPLocalNavOutlineDropdown .VPDocOutlineItem {
-    min-width: 0;
     padding-right: 16px;
     padding-left: 16px;
+    min-width: 0;
   }
 
   .Layout .VPLocalNavOutlineDropdown .VPDocOutlineItem.nested {
@@ -261,11 +257,11 @@
     padding-top: 8px;
     padding-bottom: 8px;
     line-height: 1.7;
-    white-space: normal;
-    overflow-wrap: anywhere;
-    word-break: normal;
     overflow: visible;
     text-overflow: clip;
+    white-space: normal;
+    word-break: normal;
+    overflow-wrap: anywhere;
   }
 }
 
@@ -300,36 +296,36 @@
 }
 
 .VPHome .VPHero .name {
+  line-height: 1.12;
   font-size: clamp(32px, 4vw, 52px);
   letter-spacing: -0.045em;
-  line-height: 1.12;
 }
 
 .VPHome .VPHero .text {
   margin-top: 10px;
+  line-height: 1.35;
   font-size: clamp(26px, 3.1vw, 38px);
   letter-spacing: -0.035em;
-  line-height: 1.35;
   text-wrap: balance;
 }
 
 .VPHome .VPHero .tagline {
-  max-width: 500px;
   padding-top: 14px;
-  font-size: 16px;
+  max-width: 500px;
   line-height: 1.8;
+  font-size: 16px;
   color: var(--vp-c-text-2);
 }
 
 .VPHome .VPHero .image {
-  margin: 0 0 16px;
   align-self: center;
+  margin: 0 0 16px;
 }
 
 .VPHome .VPHero .image-container {
-  transform: none;
   width: 224px;
   height: 224px;
+  transform: none;
 }
 
 .VPHome .VPHero .actions {
@@ -338,7 +334,9 @@
 
 .VPHome .VPButton {
   border-radius: var(--ms-radius-md);
-  transition: background-color 180ms ease, border-color 180ms ease;
+  transition:
+    background-color 180ms ease,
+    border-color 180ms ease;
 }
 
 .VPHome .VPButton.alt {
@@ -347,40 +345,40 @@
 }
 
 .home-overview {
-  max-width: 1280px;
   margin: 0 auto;
   padding: 0 64px;
+  max-width: 1280px;
 }
 
 .home-section-heading {
   display: flex;
-  justify-content: space-between;
-  align-items: end;
   flex-wrap: wrap;
-  gap: 16px;
+  align-items: end;
+  justify-content: space-between;
   margin-bottom: 20px;
+  gap: 16px;
 }
 
 .home-eyebrow {
   margin-bottom: 8px;
-  color: var(--vp-c-brand-1);
   font-size: 12px;
   font-weight: 650;
   letter-spacing: 0.12em;
+  color: var(--vp-c-brand-1);
 }
 
 .home-section-heading h2 {
-  font-size: 24px;
   line-height: 1.4;
+  font-size: 24px;
   font-weight: 650;
   letter-spacing: -0.025em;
 }
 
 .home-section-heading > p,
 .home-about p {
-  color: var(--vp-c-text-2);
-  font-size: 15px;
   line-height: 1.8;
+  font-size: 15px;
+  color: var(--vp-c-text-2);
 }
 
 .home-map {
@@ -391,20 +389,23 @@
 
 .home-map-card {
   display: flex;
-  position: relative;
   flex-direction: column;
-  min-width: 0;
+  position: relative;
   padding: 20px;
   border: 1px solid var(--ms-border);
   border-radius: var(--ms-radius);
   background: var(--ms-surface);
-  transition: border-color var(--ms-motion-fast) ease, background-color var(--ms-motion-fast) ease, box-shadow var(--ms-motion-fast) ease;
+  min-width: 0;
+  transition:
+    border-color var(--ms-motion-fast) ease,
+    background-color var(--ms-motion-fast) ease,
+    box-shadow var(--ms-motion-fast) ease;
 }
 
 .home-card-top {
   display: flex;
-  justify-content: space-between;
   align-items: center;
+  justify-content: space-between;
   margin-bottom: 16px;
 }
 
@@ -412,14 +413,14 @@
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 40px;
-  height: 40px;
   border: 1px solid var(--ms-border);
   border-radius: var(--ms-radius-md);
   background: var(--ms-surface);
-  color: var(--vp-c-brand-1);
+  width: 40px;
+  height: 40px;
   font-family: var(--vp-font-family-mono);
   font-size: 13px;
+  color: var(--vp-c-brand-1);
 }
 
 .home-card-arrow {
@@ -430,24 +431,24 @@
 
 .home-map-card h3 {
   margin-bottom: 8px;
-  font-size: 18px;
   line-height: 1.5;
+  font-size: 18px;
   font-weight: 650;
 }
 
 .home-map-card p {
   flex: 1;
-  color: var(--vp-c-text-2);
-  font-size: 14px;
   line-height: 1.85;
+  font-size: 14px;
+  color: var(--vp-c-text-2);
 }
 
 .home-card-meta {
   margin-top: 16px;
-  color: var(--vp-c-text-2);
+  line-height: 1.7;
   font-family: var(--vp-font-family-mono);
   font-size: 12px;
-  line-height: 1.7;
+  color: var(--vp-c-text-2);
   overflow-wrap: anywhere;
 }
 
@@ -474,18 +475,18 @@
 }
 
 .home-about h2 {
-  font-size: 18px;
   line-height: 1.8;
+  font-size: 18px;
   font-weight: 650;
 }
 
 .home-principles {
   display: flex;
   flex-wrap: wrap;
-  gap: 8px 20px;
   margin-top: 16px;
-  color: var(--vp-c-text-2);
   font-size: 13px;
+  color: var(--vp-c-text-2);
+  gap: 8px 20px;
 }
 
 .Layout .VPNavBarTitle .title span {

@@ -1,3 +1,4 @@
+/** 为目录、文件与相对路径提供相同的包含和忽略规则。 */
 /**
  * 判断某个文件名或目录名是否命中匹配规则。
  *
@@ -11,7 +12,9 @@ export function matchName(name, matcher) {
   }
 
   if (Array.isArray(matcher)) {
-    return matcher.some(item => matchName(name, item));
+    return matcher.some(item => {
+      return matchName(name, item);
+    });
   }
 
   if (matcher instanceof RegExp) {
@@ -31,7 +34,9 @@ export function matchName(name, matcher) {
  * @returns {boolean} 是否应该跳过
  */
 export function shouldIgnore(name, ignore = []) {
-  return ignore.some(item => matchName(name, item));
+  return ignore.some(item => {
+    return matchName(name, item);
+  });
 }
 
 /**
@@ -54,6 +59,7 @@ export function matchFile(fileName, relativePath, matcher) {
  * @returns {boolean} 是否命中
  */
 export function matchPathSegments(relativeSegments, matcher) {
-  return relativeSegments.some(segment => matchName(segment, matcher));
+  return relativeSegments.some(segment => {
+    return matchName(segment, matcher);
+  });
 }
-

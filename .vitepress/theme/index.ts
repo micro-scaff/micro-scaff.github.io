@@ -5,12 +5,11 @@
 import type {
   Theme
 } from "vitepress";
-
 import DefaultTheme from "vitepress/theme";
+
 import Layout from "./Layout.vue";
 import SourcePreview from "./SourcePreview.vue";
 
-// @ts-ignore
 import "./style.css";
 import "./navigation.css";
 import "./reading.css";
@@ -18,7 +17,13 @@ import "./reading.css";
 export default {
   extends: DefaultTheme,
   Layout,
-  enhanceApp({ app }) {
-    app.component("SourcePreview", SourcePreview);
-  },
+
+  /**
+   * 在 VitePress 渲染正文前注册构建插件生成的附件组件。
+   * @param context VitePress 提供的应用上下文。
+   * @returns {void} 无返回值
+   */
+  enhanceApp(context): void {
+    context.app.component("SourcePreview", SourcePreview);
+  }
 } satisfies Theme;

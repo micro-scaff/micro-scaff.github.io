@@ -39,10 +39,13 @@ function dateFromTimestamp(text: string, unit: TTimestampUnit): Date {
     throw new Error("毫秒时间戳必须为整数。");
   }
 
-  const amount = Number(input);
+  // 先在十进制文本上补齐三位小数，再一次性转成整数。大时间戳先转浮点秒会丢失毫秒精度。
+  const [
+    whole,
+    fraction = ""
+  ] = input.split(".");
 
-  // 秒转为整数毫秒时先四舍五入，消除浮点误差。
-  const milliseconds = unit === "seconds" ? Math.round(amount * 1000) : amount;
+  const milliseconds = Number(unit === "seconds" ? whole + fraction.padEnd(3, "0") : input);
 
   if (!Number.isSafeInteger(milliseconds) || Math.abs(milliseconds) > 8.64e15) {
     throw new Error("时间戳超出 JavaScript 日期支持的范围。");

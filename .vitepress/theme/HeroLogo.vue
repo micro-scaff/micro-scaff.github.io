@@ -1,13 +1,28 @@
 <script setup lang="ts">
-import { withBase } from "vitepress";
+
+/** 展示首页品牌标识，使用站点基址加载图片。 */
+import {
+  withBase
+} from "vitepress";
 </script>
 
 <template>
   <div class="hero-logo">
-    <div class="hero-logo-aura" aria-hidden="true" />
-    <div class="hero-logo-frame" aria-hidden="true" />
+    <div
+      class="hero-logo-aura"
+      aria-hidden="true"
+    ></div>
+    <div
+      class="hero-logo-frame"
+      aria-hidden="true"
+    ></div>
     <div class="hero-logo-core">
-      <img :src="withBase('/logo.png')" alt="Micro Scaff" width="220" height="220" />
+      <img
+        :src="withBase('/logo.png')"
+        alt="Micro Scaff"
+        width="220"
+        height="220"
+      />
     </div>
   </div>
 </template>
@@ -40,19 +55,19 @@ import { withBase } from "vitepress";
 
 .hero-logo-core {
   position: absolute;
-  inset: 7%;
   padding: 4px;
   border: 1px solid var(--ms-border);
   border-radius: 22%;
-  background: var(--ms-surface);
   box-shadow: var(--ms-shadow-popover);
+  background: var(--ms-surface);
+  inset: 7%;
 }
 
 .hero-logo-core img {
   display: block;
+  border-radius: inherit;
   width: 100%;
   height: 100%;
-  border-radius: inherit;
   object-fit: cover;
 }
 

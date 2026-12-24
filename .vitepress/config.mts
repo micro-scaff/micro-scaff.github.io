@@ -6,7 +6,10 @@ import type {
   DefaultTheme,
   UserConfig
 } from "vitepress";
-import { defineConfig } from "vitepress";
+import {
+  defineConfig
+} from "vitepress";
+
 import {
   copyFile
 } from "node:fs/promises";
@@ -15,8 +18,9 @@ import {
   fileURLToPath
 } from "node:url";
 
-import { tokenizeDocumentation } from "./search.ts";
-
+import {
+  tokenizeDocumentation
+} from "./search.ts";
 import {
   menuMicroTools,
   menuLearn,
@@ -24,23 +28,37 @@ import {
   menuProject,
   menuExternalLink
 } from "./menu/index.ts";
-import { linkKindPlugin } from "./markdown/link-kind.ts";
-import { mermaidMarkdownPlugin } from "./markdown/mermaid.ts";
-import { createSourcePreviewPlugin } from "./markdown/source-preview.ts";
+import {
+  localSkillPlugin
+} from "./markdown/local-skill.ts";
+import {
+  linkKindPlugin
+} from "./markdown/link-kind.ts";
+import {
+  mermaidMarkdownPlugin
+} from "./markdown/mermaid.ts";
+import {
+  createSourcePreviewPlugin
+} from "./markdown/source-preview.ts";
+import type {
+  IMenuRules
+} from "./menu/create-directory-menu.ts";
 
-type MenuRules = {
-  nav: DefaultTheme.NavItemWithLink;
-  menu: DefaultTheme.SidebarItem[];
-};
-
-type ThemeConfig = DefaultTheme.Config & {
+type TSiteThemeConfig = DefaultTheme.Config & {
   buildTime: string;
 };
 
+/**
+ * 把非空分区写入主题导航和侧边栏，导航显示名称与文档中心保持一致。
+ * @param menuRules 各分区菜单，缺失的目录对应 undefined。
+ * @param nav 接收顶部入口的导航数组。
+ * @param sidebar 按 activeMatch 保存各分区菜单的映射。
+ * @returns {void} 无返回值。
+ */
 function applyMenuRules(
-  menuRules: Array<MenuRules | undefined>,
-  nav: DefaultTheme.NavItem[],
-  sidebar: DefaultTheme.SidebarMulti
+    menuRules: Array<IMenuRules | undefined>,
+    nav: DefaultTheme.NavItem[],
+    sidebar: DefaultTheme.SidebarMulti
 ): void {
   const labels: Record<string, string> = {
     "/micro-tools/": "工具与组件",
@@ -48,24 +66,34 @@ function applyMenuRules(
     "/interview-files/": "面试资料",
     "/projects/": "项目实践"
   };
-  menuRules.forEach(item => {
+
+  for (const item of menuRules) {
     if (!item) {
-      return;
+      continue;
     }
 
-    const activeMatch = item.nav.activeMatch;
+    const {
+      activeMatch
+    } = item.nav;
 
-    nav.push({ ...item.nav, text: labels[activeMatch || ""] || item.nav.text });
+    nav.push({
+      ...item.nav,
+      text: labels[activeMatch || ""] || item.nav.text
+    });
 
     if (activeMatch) {
       sidebar[activeMatch] = item.menu;
     }
-  });
+  }
 }
 
-// https://vitepress.dev/reference/site-config
-const config = async (): Promise<UserConfig<ThemeConfig>> => {
+/**
+ * 初始化高亮器并组装站点配置。开发服务与生产构建均读取复制阶段生成的菜单快照。
+ * @returns 包含主题、搜索、Markdown 扩展和发布钩子的 VitePress 配置。
+ */
+const config = async (): Promise<UserConfig<TSiteThemeConfig>> => {
   const sourcePreviewPlugin = await createSourcePreviewPlugin();
+
   const buildTime = new Intl.DateTimeFormat("zh-CN", {
     timeZone: "Asia/Shanghai",
     year: "numeric",
@@ -74,16 +102,22 @@ const config = async (): Promise<UserConfig<ThemeConfig>> => {
     hour: "2-digit",
     minute: "2-digit",
     second: "2-digit",
-    hourCycle: "h23",
+    hourCycle: "h23"
   }).format(new Date());
+
   // 菜单读取 copy:md 在复制完成后发布的快照，避免热更新读到重建中的 src。
-  const dev = await menuMicroTools();
-  const learn = await menuLearn();
+  const dev = menuMicroTools();
+
+  const learn = menuLearn();
+
   const project = menuProject();
+
   const interview = menuInterview();
+
   const externalLink = menuExternalLink();
 
   const nav: DefaultTheme.NavItem[] = [];
+
   const sidebar: DefaultTheme.SidebarMulti = {};
 
   applyMenuRules([
@@ -91,24 +125,36 @@ const config = async (): Promise<UserConfig<ThemeConfig>> => {
     learn,
     project
   ], nav, sidebar);
+
   // 暂时隐藏顶部入口，保留直接访问文章及搜索结果时的侧边栏。
   if (interview?.nav.activeMatch) {
     sidebar[interview.nav.activeMatch] = interview.menu;
   }
 
   nav.push(
-    { text: "文档中心", link: "/document-center/", activeMatch: "/document-center/" },
-    { text: "工具箱", link: "/developer-tools/", activeMatch: "/developer-tools/" },
-    externalLink
+      {
+        text: "文档中心",
+        link: "/document-center/",
+        activeMatch: "/document-center/"
+      },
+      {
+        text: "工具箱",
+        link: "/developer-tools/",
+        activeMatch: "/developer-tools/"
+      },
+      externalLink
   );
 
-  return defineConfig<ThemeConfig>({
+  return defineConfig<TSiteThemeConfig>({
     lang: "zh-CN",
     title: "Micro Scaff",
     description: "Micro Scaff",
+
     // src 只是文档源码目录，不应出现在最终访问地址中。
     srcDir: "src",
-    srcExclude: ["**/assets/**"],
+    srcExclude: [
+      "**/assets/**"
+    ],
 
     /**
      * 随物体计数模型发布相同版本 MediaPipe 的许可证和第三方声明。
@@ -126,6 +172,7 @@ const config = async (): Promise<UserConfig<ThemeConfig>> => {
       ]);
     },
     vite: {
+
       // srcDir 会改变 VitePress 默认的 public 查找位置，这里继续使用仓库根目录的 public。
       publicDir: "../public",
       resolve: {
@@ -139,17 +186,30 @@ const config = async (): Promise<UserConfig<ThemeConfig>> => {
       "./index",
       /^http:\/\/localhost(?::\d+)?/
     ],
+
     // 兼容历史 Markdown 中的原生 HTML 标签，避免 Vue 将其当作未注册组件。
     // 保留 packages 中的原文，不需要改写各篇笔记。
     vue: {
       template: {
         compilerOptions: {
-          isCustomElement: tag => tag === "font" || tag === "center"
+
+          /**
+           * 允许历史文档使用的原生 HTML 标签通过 Vue 模板编译。
+           * @param tag 当前标签名。
+           * @returns 是否跳过 Vue 组件解析。
+           */
+          isCustomElement: tag => {
+            return tag === "font" || tag === "center";
+          }
         }
       }
     },
     markdown: {
-      codeCopyButton: { tooltipText: "复制代码", copiedText: "已复制" },
+      codeCopyButton: {
+        tooltipText: "复制代码",
+        copiedText: "已复制"
+      },
+
       // 兼容历史文档中的语言别名；无法确定语法的标记按纯文本显示。
       languageAlias: {
         vu: "vue",
@@ -165,9 +225,14 @@ const config = async (): Promise<UserConfig<ThemeConfig>> => {
         ".stylelintignore": "txt",
         ".prettierignore": "txt"
       },
-      // 将 ```mermaid 代码块转换为页面内局部引入的 MermaidDiagram 组件。
-      // 具体渲染放在浏览器端执行，避免 Mermaid 访问 DOM 时破坏 SSR 构建。
+
+      /**
+       * 注册本机技能路径、图表、链接分类和附件预览扩展。图表只在浏览器中渲染，避免 SSR 访问 DOM。
+       * @param markdown VitePress 初始化的 Markdown 渲染器。
+       * @returns {void} 无返回值。
+       */
       config: markdown => {
+        markdown.use(localSkillPlugin);
         markdown.use(mermaidMarkdownPlugin);
         markdown.use(linkKindPlugin);
         markdown.use(sourcePreviewPlugin);
@@ -179,30 +244,30 @@ const config = async (): Promise<UserConfig<ThemeConfig>> => {
         {
           rel: "icon",
           type: "image/svg+xml",
-          href: "/micro-scaff-mark.svg",
-        },
+          href: "/micro-scaff-mark.svg"
+        }
       ],
       [
         "meta",
         {
           name: "theme-color",
-          content: "#4F46E5",
-        },
+          content: "#4F46E5"
+        }
       ],
       [
         "meta",
         {
           property: "og:type",
-          content: "website",
-        },
+          content: "website"
+        }
       ],
       [
         "meta",
         {
           property: "og:site_name",
-          content: "Micro Scaff",
-        },
-      ],
+          content: "Micro Scaff"
+        }
+      ]
     ],
     themeConfig: {
       buildTime,
@@ -226,18 +291,29 @@ const config = async (): Promise<UserConfig<ThemeConfig>> => {
         provider: "local",
         options: {
           detailedView: true,
-          miniSearch: { options: { tokenize: tokenizeDocumentation } },
+          miniSearch: {
+            options: {
+              tokenize: tokenizeDocumentation
+            }
+          },
           translations: {
-            button: { buttonText: "搜索文档", buttonAriaLabel: "搜索文档标题和正文" },
+            button: {
+              buttonText: "搜索文档",
+              buttonAriaLabel: "搜索文档标题和正文"
+            },
             modal: {
               displayDetails: "显示正文摘要",
               resetButtonTitle: "清空搜索",
               backButtonTitle: "关闭搜索",
               noResultsText: "没有找到相关内容，请尝试其他关键词",
               footer: {
-                selectText: "打开结果", selectKeyAriaLabel: "回车键",
-                navigateText: "切换结果", navigateUpKeyAriaLabel: "向上键",
-                navigateDownKeyAriaLabel: "向下键", closeText: "关闭搜索", closeKeyAriaLabel: "退出键"
+                selectText: "打开结果",
+                selectKeyAriaLabel: "回车键",
+                navigateText: "切换结果",
+                navigateUpKeyAriaLabel: "向上键",
+                navigateDownKeyAriaLabel: "向下键",
+                closeText: "关闭搜索",
+                closeKeyAriaLabel: "退出键"
               }
             }
           }
@@ -249,22 +325,25 @@ const config = async (): Promise<UserConfig<ThemeConfig>> => {
       socialLinks: [
         {
           icon: "github",
-          link: "https://github.com/micro-scaff/",
-        },
+          link: "https://github.com/micro-scaff/"
+        }
       ],
       footer: {
         message: "基于 MIT 许可发布",
-        copyright: `© 2022-${new Date().getFullYear()}`,
+        copyright: `© 2022-${new Date().getFullYear()}`
       },
       docFooter: {
         prev: "上一页",
-        next: "下一页",
+        next: "下一页"
       },
       outline: {
         label: "页面导航",
-        level: [2, 3],
-      },
-    },
+        level: [
+          2,
+          3
+        ]
+      }
+    }
   });
 };
 

@@ -33,7 +33,14 @@ interface IRegexPart {
  * @returns 最多 500 个 UTF-16 代码单元及可选省略号。
  */
 function clip(value: string): string {
-  return value.length > 500 ? `${value.slice(0, 500)}…` : value;
+  if (value.length <= 500) {
+    return value;
+  }
+
+  // 第 500 个代码单元若是代理对的开头，整体舍去该码点，避免展示孤立的高代理字符。
+  const end = (value.codePointAt(499) ?? 0) > 0xFF_FF ? 499 : 500;
+
+  return `${value.slice(0, end)}…`;
 }
 
 /**

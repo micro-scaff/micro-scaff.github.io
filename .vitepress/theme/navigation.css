@@ -1,4 +1,4 @@
-/* Navigation surfaces share the homepage palette in both color schemes. */
+/** 统一导航栏和侧边栏的明暗主题配色、折叠状态与响应式布局。 */
 :root {
   --vp-sidebar-bg-color: var(--ms-surface-muted);
   --vp-nav-bg-color: var(--ms-surface);
@@ -14,16 +14,18 @@
 }
 
 .Layout .VPNavBarTitle .logo {
+  border-radius: var(--ms-radius-sm);
   width: 30px;
   height: 30px;
-  border-radius: var(--ms-radius-sm);
 }
 
 /* Pill navigation leaves the native responsive overflow engine in charge of menu placement. */
 .Layout .VPNavBarMenuLink,
 .Layout .VPNavBarMenuGroup > .button {
   position: relative;
-  transition: color var(--ms-motion-fast) ease, background-color var(--ms-motion-fast) ease;
+  transition:
+    color var(--ms-motion-fast) ease,
+    background-color var(--ms-motion-fast) ease;
 }
 
 @media (min-width: 768px) {
@@ -37,10 +39,10 @@
 
   .Layout .VPNavBarMenuLink,
   .Layout .VPNavBar .VPFlyout > .button {
-    min-height: var(--ms-form-height, 44px);
-    height: var(--ms-form-height, 44px);
-    padding-inline: var(--ms-form-padding, 12px);
     border-radius: var(--ms-radius-md);
+    height: var(--ms-form-height, 44px);
+    min-height: var(--ms-form-height, 44px);
+    padding-inline: var(--ms-form-padding, 12px);
   }
 
   .Layout .VPNavBar .VPFlyout > .button .text {
@@ -63,20 +65,20 @@
 
 .Layout .VPNavBarMenuLink.active span,
 .Layout .VPNavBarMenuGroup.active > .button .text {
-  color: var(--vp-c-brand-1);
   font-weight: 600;
+  color: var(--vp-c-brand-1);
 }
 
 .Layout .VPNavBar .VPMenu {
   border: 1px solid var(--ms-border);
   border-radius: var(--ms-radius-lg);
-  background: var(--ms-surface);
   box-shadow: var(--ms-shadow-popover);
+  background: var(--ms-surface);
 }
 
 .Layout .VPNavBar .VPMenuLink .link {
-  min-height: var(--ms-form-height, 44px);
   border-radius: var(--ms-radius-sm);
+  min-height: var(--ms-form-height, 44px);
 }
 
 .Layout .VPSidebar,
@@ -93,59 +95,59 @@
 
 .sidebar-heading {
   display: flex;
-  justify-content: space-between;
   align-items: center;
-  gap: 12px;
+  justify-content: space-between;
   margin: 16px 0 12px;
   padding: 0 10px 12px;
   border-bottom: 1px solid var(--ms-border);
-  color: var(--vp-c-text-2);
   font-size: 12px;
   font-weight: 600;
   letter-spacing: 0.04em;
+  color: var(--vp-c-text-2);
+  gap: 12px;
 }
 
 .sidebar-heading-label {
   padding: 2px 6px;
   border: 1px solid var(--ms-border);
   border-radius: var(--ms-radius-sm);
-  color: var(--vp-c-text-2);
   font-size: 10px;
   letter-spacing: 0.1em;
+  color: var(--vp-c-text-2);
 }
 
 .Layout .VPSidebar .group + .group {
   margin-top: 8px;
-  border-top-color: var(--ms-border);
   padding-top: 12px;
+  border-top-color: var(--ms-border);
 }
 
 .Layout .VPSidebarItem > .item {
   align-items: center;
-  min-width: 0;
-  min-height: var(--ms-form-compact-height, 32px);
   margin: 2px 0;
   border-radius: var(--ms-radius-sm);
+  min-width: 0;
+  min-height: var(--ms-form-compact-height, 32px);
   transition: background-color 160ms ease;
 }
 
 .Layout .VPSidebarItem > .item > .link {
-  min-width: 0;
-  min-height: var(--ms-form-compact-height, 32px);
   padding: 6px 10px;
   border-radius: var(--ms-radius-sm);
+  min-width: 0;
+  min-height: var(--ms-form-compact-height, 32px);
 }
 
 .Layout .VPSidebarItem > .item .text {
-  min-width: 0;
   padding: 0;
-  font-size: 14px;
-  font-weight: 450;
+  min-width: 0;
   line-height: var(--ms-form-line-height, 20px);
   overflow: visible;
-  overflow-wrap: anywhere;
-  white-space: normal;
+  font-size: 14px;
+  font-weight: 450;
   text-overflow: clip;
+  white-space: normal;
+  overflow-wrap: anywhere;
 }
 
 .Layout .VPSidebarItem > .item > .text {
@@ -163,17 +165,17 @@
 }
 
 .Layout .VPSidebarItem.is-active > .item .text {
-  color: var(--vp-c-brand-1);
   font-weight: 650;
+  color: var(--vp-c-brand-1);
 }
 
 .Layout .VPSidebarItem.is-active > .item > .indicator {
   top: 9px;
   bottom: 9px;
   left: 0;
-  width: 3px;
   border-radius: 3px;
   background: var(--vp-c-brand-1);
+  width: 3px;
 }
 
 .Layout .VPSidebarItem .items {
@@ -184,21 +186,21 @@
 
 .Layout .VPSidebarItem .caret {
   display: flex;
+  flex-shrink: 0;
   align-items: center;
   justify-content: center;
-  flex-shrink: 0;
-  width: var(--ms-form-compact-height, 32px);
-  height: var(--ms-form-compact-height, 32px);
   margin-right: 0;
   border-radius: var(--ms-radius-sm);
+  width: var(--ms-form-compact-height, 32px);
+  height: var(--ms-form-compact-height, 32px);
   color: var(--vp-c-text-2);
 }
 
 /* Keep the marker's coordinate system intact for active-anchor tracking. */
 .Layout .VPDocAsideOutline {
+  padding: 16px 12px;
   border: 1px solid var(--ms-border);
   border-radius: var(--ms-radius-md);
-  padding: 16px 12px;
   background: var(--ms-surface-muted);
 }
 
@@ -209,25 +211,26 @@
 
 .Layout .VPDocAsideOutline .outline-title {
   padding: 0 8px 8px;
-  color: var(--vp-c-text-1);
   font-size: 12px;
   letter-spacing: 0.04em;
+  color: var(--vp-c-text-1);
 }
 
 .Layout .VPDocAsideOutline .outline-link {
   margin: 2px 0;
   padding: 6px 8px;
   border-radius: var(--ms-radius-sm);
-  font-size: 13px;
   min-height: var(--ms-form-compact-height, 32px);
   line-height: var(--ms-form-line-height, 20px);
+  font-size: 13px;
+
   /* Retain ellipsis and the existing keyboard-accessible full-title tooltip. */
 }
 
 .Layout .VPDocAsideOutline .outline-link.active {
-  color: var(--vp-c-brand-1);
   background: var(--vp-c-brand-soft);
   font-weight: 600;
+  color: var(--vp-c-brand-1);
 }
 
 .Layout .VPDocAsideOutline .nested {
@@ -265,8 +268,8 @@
   top: calc(100% + 8px);
   border: 1px solid var(--ms-border);
   border-radius: var(--ms-radius-md);
-  background: var(--ms-surface);
   box-shadow: var(--ms-shadow-popover);
+  background: var(--ms-surface);
   max-height: calc(var(--vp-vh, 100vh) - 64px);
 }
 
@@ -293,9 +296,9 @@
 }
 
 .Layout :is(.VPNav, .VPSidebar, .VPDocAsideOutline, .VPLocalNav) :is(a, button):focus-visible {
+  border-radius: var(--ms-radius-sm);
   outline: 2px solid var(--vp-c-brand-1);
   outline-offset: -2px;
-  border-radius: var(--ms-radius-sm);
 }
 
 @media (hover: hover) {
@@ -328,12 +331,12 @@
 /* Desktop flyouts: bounded surfaces, wrapping labels, and a clear active row. */
 @media (min-width: 768px) {
   .Layout .VPNavBar .VPMenu {
-    min-width: 220px;
-    max-width: min(360px, calc(100vw - 48px));
-    max-height: calc(100dvh - var(--vp-nav-height) - 24px);
     /* 原生菜单组会使用 -12px 外边距，保留对应内边距避免内容横向裁切。 */
     padding: 12px;
     box-shadow: var(--ms-shadow-popover);
+    min-width: 220px;
+    max-width: min(360px, calc(100vw - 48px));
+    max-height: calc(100dvh - var(--vp-nav-height) - 24px);
     scrollbar-width: thin;
   }
 
@@ -362,20 +365,20 @@
   }
 
   .Layout .VPNavBar .VPMenuGroup .title {
-    color: var(--vp-c-text-2);
+    line-height: var(--ms-form-line-height, 20px);
     font-size: 12px;
     letter-spacing: 0.03em;
-    line-height: var(--ms-form-line-height, 20px);
     white-space: normal;
+    color: var(--vp-c-text-2);
     overflow-wrap: anywhere;
   }
 }
 
 @media (min-width: 960px) {
   .Layout .VPLocalNavOutlineDropdown .items {
-    width: min(380px, calc(100vw - var(--vp-sidebar-width) - 64px));
     border-radius: var(--ms-radius-lg);
     box-shadow: var(--ms-shadow-popover);
+    width: min(380px, calc(100vw - var(--vp-sidebar-width) - 64px));
     max-height: calc(100dvh - var(--vp-nav-height) - 64px);
   }
 
@@ -396,7 +399,6 @@
     color: var(--vp-c-brand-1);
   }
 }
-
 
 /* VitePress local search is teleported to body (not inside Layout). Keep its
    native result/link classes and event handlers for search highlight and routing.
@@ -422,10 +424,10 @@
 }
 
 :root .VPLocalSearchBox .search-bar {
-  min-height: 52px;
   border-color: var(--ms-border-strong);
   border-radius: var(--ms-radius-md);
   background: var(--ms-surface-muted);
+  min-height: 52px;
 }
 
 :root .VPLocalSearchBox .search-bar:focus-within {
@@ -477,8 +479,8 @@
 }
 
 :root .VPLocalSearchBox .result.selected {
-  background: var(--ms-surface-subtle);
   border-color: var(--vp-c-brand-1);
+  background: var(--ms-surface-subtle);
 }
 
 :root .VPLocalSearchBox .result > div {
@@ -486,15 +488,15 @@
 }
 
 :root .VPLocalSearchBox .titles {
-  gap: 5px;
-  color: var(--vp-c-text-2);
   font-size: var(--ms-font-caption);
+  color: var(--vp-c-text-2);
+  gap: 5px;
 }
 
 :root .VPLocalSearchBox .title.main {
-  color: var(--vp-c-text-1);
   font-size: 14px;
   font-weight: 650;
+  color: var(--vp-c-text-1);
 }
 
 :root .VPLocalSearchBox .title .text {
@@ -513,8 +515,8 @@
 
 :root .VPLocalSearchBox .excerpt {
   opacity: 1;
-  color: var(--vp-c-text-2);
   margin-top: 8px;
+  color: var(--vp-c-text-2);
 }
 
 :root .VPLocalSearchBox .excerpt :is(p, li) {
@@ -522,9 +524,9 @@
 }
 
 :root .VPLocalSearchBox .search-keyboard-shortcuts {
+  opacity: 1;
   padding-top: 12px;
   border-top: 1px solid var(--ms-border);
-  opacity: 1;
   color: var(--vp-c-text-2);
 }
 
@@ -532,33 +534,33 @@
   padding: 4px 6px;
   border: 1px solid var(--ms-border);
   border-radius: var(--ms-radius-sm);
-  background: var(--ms-surface-muted);
   box-shadow: none;
+  background: var(--ms-surface-muted);
 }
 
 :root .VPLocalSearchBox .no-results {
   padding: 32px 16px;
   border: 1px dashed var(--ms-border-strong);
   border-radius: var(--ms-radius-md);
-  color: var(--vp-c-text-2);
   line-height: 1.7;
+  color: var(--vp-c-text-2);
 }
 
 @media (min-width: 768px) {
   :root .VPLocalSearchBox .shell {
-    width: min(740px, calc(100vw - 64px));
-    max-height: min(calc(100dvh - 128px), 780px);
     border: 1px solid var(--ms-border);
     border-radius: var(--ms-radius-lg);
     box-shadow: var(--ms-shadow-dialog);
+    width: min(740px, calc(100vw - 64px));
+    max-height: min(calc(100dvh - 128px), 780px);
   }
 }
 
 @media (max-width: 767px) {
   :root .VPLocalSearchBox .shell {
+    padding: max(12px, env(safe-area-inset-top)) 12px max(12px, env(safe-area-inset-bottom));
     height: 100vh;
     height: 100dvh;
-    padding: max(12px, env(safe-area-inset-top)) 12px max(12px, env(safe-area-inset-bottom));
   }
 
   :root .VPLocalSearchBox .search-actions button {

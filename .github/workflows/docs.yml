@@ -39,7 +39,7 @@ jobs:
         uses: actions/checkout@v6
 
       # 安装 Node.js 运行时。
-      # node-version: 22 使用当前稳定的 Node.js 版本。
+      # 使用 Node.js 24 运行原生 TypeScript 构建脚本。
       # 这里不启用 cache: npm，因为 setup-node 的 npm 缓存需要 package-lock.json、
       # npm-shrinkwrap.json 或 yarn.lock；本项目选择不提交 package-lock.json。
       - name: 配置 Node.js
@@ -48,12 +48,12 @@ jobs:
           node-version: 24
 
       # 不提交 package-lock.json 时不能使用 npm ci。
-      # npm install --no-package-lock 会根据 package.json 安装依赖，并避免在 CI 中生成 lockfile。
+      # boot 安装站点依赖并按 .gitmodules 补齐外部文档，CI 中不会自动提交或推送。
       - name: 安装依赖
         run: npm run boot
 
       # 执行 package.json 中的 docs:build。
-      # 当前脚本是 vitepress build，默认输出目录为 .vitepress/dist。
+      # 先复制文档并生成目录，再执行 vitepress build，发布目录为 .vitepress/dist。
       - name: 构建文档
         run: npm run docs:build
 

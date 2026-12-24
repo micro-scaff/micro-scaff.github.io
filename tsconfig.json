@@ -4,12 +4,16 @@
     "lib": ["ES2024", "DOM", "DOM.Iterable", "WebWorker"],
     "module": "ESNext",
     "moduleResolution": "Bundler",
-    "types": ["vite/client"],
+    "paths": {
+      "@docs-config/*": ["./.vitepress/*"]
+    },
+    "types": ["node", "vite/client"],
     "allowImportingTsExtensions": true,
     "strict": true,
     "noEmit": true,
     "erasableSyntaxOnly": true,
     "skipLibCheck": true
   },
-  "include": ["**/*.ts"]
+  "include": [".vitepress/**/*.ts", ".vitepress/**/*.mts", ".vitepress/**/*.vue"],
+  "exclude": [".vitepress/cache", ".vitepress/dist"]
 }

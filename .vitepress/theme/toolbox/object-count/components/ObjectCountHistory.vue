@@ -565,7 +565,8 @@ button:disabled {
   cursor: wait;
 }
 
-.clear, .delete {
+.clear,
+.delete {
   margin-left: auto;
   font-size: 13px;
   color: var(--vp-c-text-2);
@@ -583,7 +584,8 @@ button:disabled {
   place-items: center;
 }
 
-.clear:enabled:hover, .delete:enabled:hover {
+.clear:enabled:hover,
+.delete:enabled:hover {
   color: var(--vp-c-danger-1);
 }
 
@@ -657,7 +659,9 @@ button:disabled {
   object-fit: contain;
 }
 
-.empty, .failure, .more {
+.empty,
+.failure,
+.more {
   padding: 12px 0;
   line-height: 1.7;
   font-size: 13px;
@@ -668,7 +672,8 @@ button:disabled {
   color: var(--vp-c-danger-1);
 }
 
-.more, .failure button {
+.more,
+.failure button {
   color: var(--vp-c-brand-1);
 }
 

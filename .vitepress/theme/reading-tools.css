@@ -1,15 +1,15 @@
-/* Shared reading controls; all colors follow the site's existing theme tokens. */
+/** 控制阅读操作栏、进度和偏好设置面板，颜色沿用站点主题变量。 */
 .ms-reading-tools {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
-  gap: 12px;
   margin-bottom: 24px;
   padding: 0 0 16px;
   border-bottom: 1px solid var(--ms-border, var(--vp-c-divider));
-  font-size: 13px;
   line-height: 1.6;
+  font-size: 13px;
+  gap: 12px;
 }
 
 .ms-reading-meta,
@@ -27,12 +27,12 @@
 }
 
 .ms-reading-category {
-  border-radius: 6px;
   padding: 3px 8px;
+  border-radius: 6px;
   background: var(--vp-c-brand-soft);
-  color: var(--vp-c-brand-1);
-  font-weight: 600;
   max-width: 100%;
+  font-weight: 600;
+  color: var(--vp-c-brand-1);
   overflow-wrap: anywhere;
 }
 
@@ -54,18 +54,21 @@
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  gap: 8px;
-  min-height: var(--ms-form-height, 44px);
   padding: 8px var(--ms-form-padding, 12px);
   border: 1px solid var(--ms-border, var(--vp-c-divider));
   border-radius: var(--ms-form-radius, 8px);
-  color: var(--vp-c-text-1);
   background: var(--ms-surface, var(--vp-c-bg));
-  font-size: 13px;
-  font-weight: 500;
+  min-height: var(--ms-form-height, 44px);
   line-height: var(--ms-form-line-height, 20px);
   cursor: pointer;
-  transition: background-color 160ms ease, color 160ms ease, border-color 160ms ease;
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--vp-c-text-1);
+  transition:
+    background-color 160ms ease,
+    color 160ms ease,
+    border-color 160ms ease;
+  gap: 8px;
 }
 
 /* 为状态文案预留宽度，收藏和专注切换时不会挤动同排控件。 */
@@ -81,13 +84,13 @@
 .ms-reading-button[aria-expanded="true"],
 .ms-reading-choices button[aria-pressed="true"] {
   border-color: var(--vp-c-brand-1);
-  color: var(--vp-c-brand-1);
   background: var(--vp-c-brand-soft);
+  color: var(--vp-c-brand-1);
 }
 
 .ms-reading-button:disabled {
-  cursor: not-allowed;
   opacity: 0.5;
+  cursor: not-allowed;
 }
 
 @media (hover: hover) {
@@ -95,8 +98,8 @@
   .ms-reading-choices button:hover,
   .ms-reading-floating-exit:hover {
     border-color: var(--vp-c-brand-1);
-    color: var(--vp-c-brand-1);
     background: var(--vp-c-brand-soft);
+    color: var(--vp-c-brand-1);
   }
 }
 
@@ -110,12 +113,12 @@
   flex: 1 0 100%;
   flex-wrap: wrap;
   align-items: end;
-  gap: 8px;
-  min-width: 0;
   padding: 12px;
   border: 1px solid var(--ms-border, var(--vp-c-divider));
   border-radius: 12px;
   background: var(--ms-surface-muted, var(--vp-c-bg-soft));
+  min-width: 0;
+  gap: 8px;
 }
 
 .ms-reading-select-label {
@@ -161,40 +164,40 @@
 
 .ms-reading-progress span {
   display: block;
+  background: var(--vp-c-brand-1);
   width: 100%;
   height: 100%;
   transform-origin: left;
-  background: var(--vp-c-brand-1);
 }
 
 .ms-reading-status {
   position: fixed;
-  z-index: calc(var(--vp-z-index-nav, 30) + 2);
-  left: 50%;
   bottom: calc(32px + env(safe-area-inset-bottom, 0px));
-  max-width: calc(100vw - 32px);
+  left: 50%;
+  z-index: calc(var(--vp-z-index-nav, 30) + 2);
   padding: 0;
-  transform: translateX(-50%);
-  pointer-events: none;
+  max-width: calc(100vw - 32px);
   font-size: 14px;
   color: var(--vp-c-text-1);
+  transform: translateX(-50%);
+  pointer-events: none;
 }
 
 .ms-reading-status.has-feedback {
   padding: 10px 16px;
   border: 1px solid var(--ms-border, var(--vp-c-divider));
   border-radius: 10px;
-  background: var(--ms-surface, var(--vp-c-bg));
   box-shadow: var(--ms-shadow-popover);
+  background: var(--ms-surface, var(--vp-c-bg));
 }
 
 .ms-reading-floating-exit {
   position: fixed;
-  z-index: calc(var(--vp-z-index-nav, 30) - 1);
   right: max(16px, env(safe-area-inset-right, 0px));
   bottom: calc(16px + env(safe-area-inset-bottom, 0px));
-  min-height: var(--ms-form-height, 44px);
+  z-index: calc(var(--vp-z-index-nav, 30) - 1);
   box-shadow: var(--ms-shadow-popover);
+  min-height: var(--ms-form-height, 44px);
 }
 
 /* 阅读偏好只在注册文档上启用，离开该文档自动恢复。 */
@@ -235,9 +238,9 @@ html[data-ms-reading-focus] .Layout .VPDoc .container {
 
 html[data-ms-reading-focus] .Layout .VPDoc .content {
   order: unset;
+  margin: 0 auto;
   min-width: 0;
   max-width: none;
-  margin: 0 auto;
 }
 
 html[data-ms-reading-focus] .Layout .VPDoc .content-container {
@@ -248,10 +251,12 @@ html[data-ms-reading-focus] .Layout .VPDoc .content-container {
   html[data-ms-reading-focus] .Layout .VPNavBar.has-sidebar {
     --vp-nav-col-offset: 0px;
   }
+
   html[data-ms-reading-focus] .Layout .VPNavBar.has-sidebar .title {
     min-width: 0;
     max-width: none;
   }
+
   html[data-ms-reading-focus] .Layout .VPNavBar.has-local-nav::before {
     background-color: var(--vp-nav-bg-color);
   }
@@ -269,28 +274,35 @@ html[data-ms-reading-focus] .Layout .VPDoc .content-container {
     align-items: flex-start;
     margin-bottom: 20px;
   }
+
   .ms-reading-actions {
     display: grid;
     grid-template-columns: repeat(2, minmax(0, 1fr));
     width: 100%;
   }
+
   .ms-reading-actions .ms-reading-button {
     min-inline-size: 0;
     padding-inline: 8px;
   }
+
   .ms-reading-panel {
     align-items: stretch;
   }
+
   .ms-reading-select-label {
     flex-basis: 100%;
   }
+
   .ms-reading-panel:not(.ms-reading-preferences) > .ms-reading-button {
     flex: 1 0 100%;
   }
+
   .ms-reading-preferences {
-    align-items: flex-start;
     flex-direction: column;
+    align-items: flex-start;
   }
+
   /* 短时反馈避开右下角的退出专注按钮，避免两个浮层互相遮挡。 */
   .ms-reading-status.has-feedback:has(+ .ms-reading-floating-exit) {
     bottom: calc(var(--ms-form-height, 44px) + 32px + env(safe-area-inset-bottom, 0px));

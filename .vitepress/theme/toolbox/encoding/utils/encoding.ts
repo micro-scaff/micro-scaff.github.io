@@ -51,7 +51,9 @@ function decodeBase64(text: string): string {
       return char.codePointAt(0) ?? 0;
     });
 
+    // 这里解码的是用户输入的文本，开头的 U+FEFF 也属于原文，不能按文件签名剥离。
     return new TextDecoder("utf-8", {
+      ignoreBOM: true,
       fatal: true
     }).decode(bytes);
   } catch {

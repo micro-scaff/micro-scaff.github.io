@@ -1,4 +1,6 @@
 <script setup lang="ts">
+
+/** 为正文图片提供模态预览、旋转缩放、键盘导航与指针拖拽。 */
 import {
   nextTick,
   onBeforeUnmount,
@@ -6,41 +8,72 @@ import {
   ref,
   watch
 } from "vue";
+
 import UiIcon from "./UiIcon.vue";
 
 const activeUrl = ref("");
+
 const activeAlt = ref("");
+
 const visible = ref(false);
+
 const scale = ref(1);
+
 const rotation = ref(0);
+
 const offsetX = ref(0);
+
 const offsetY = ref(0);
+
 const stage = ref<HTMLElement>();
+
 const viewer = ref<HTMLElement>();
+
 const closeButton = ref<HTMLButtonElement>();
+
 const previewImage = ref<HTMLImageElement>();
+
 const canDrag = ref(false);
+
 const dragging = ref(false);
 
 const IMAGE_SELECTOR = ".vp-doc img:not(.no-preview):not([data-no-preview])";
+
 const MIN_SCALE = 0.2;
+
 const MAX_SCALE = 5;
+
 const SCALE_STEP = 0.2;
+
 const WHEEL_SCALE_STEP = 0.08;
 
-let previousBodyOverflow = "";
-let bodyLocked = false;
-let previousFocus: HTMLElement | undefined;
-let dragState: {
-  pointerId: number;
-  startX: number;
-  startY: number;
-  startOffsetX: number;
-  startOffsetY: number;
-} | undefined;
-let suppressClickAfterDrag = false;
+// 焦点、滚动锁及指针捕获只影响本次预览的事件处理，无需触发组件渲染。
+const interaction: {
+  previousBodyOverflow: string;
+  bodyLocked: boolean;
+  previousFocus?: HTMLElement;
+  dragState?: {
+    pointerId: number;
+    startX: number;
+    startY: number;
+    startOffsetX: number;
+    startOffsetY: number;
+  };
+  suppressClickAfterDrag: boolean;
+} = {
+  previousBodyOverflow: "",
+  bodyLocked: false,
+  suppressClickAfterDrag: false
+};
 
-function getPanBounds(): { maxX: number; maxY: number } {
+/**
+ * 按旋转方向和缩放比例推算可移动范围。
+ * @returns 水平与竖直方向的最大偏移像素，未获取图片尺寸时均为零。
+ */
+function getPanBounds(): {
+  maxX: number;
+  maxY: number;
+  } {
   if (!stage.value || !previewImage.value) {
     return {
       maxX: 0,
@@ -49,9 +82,11 @@ function getPanBounds(): { maxX: number; maxY: number } {
   }
 
   const quarterTurns = Math.abs(Math.round(rotation.value / 90)) % 2;
+
   const imageWidth = quarterTurns
     ? previewImage.value.offsetHeight
     : previewImage.value.offsetWidth;
+
   const imageHeight = quarterTurns
     ? previewImage.value.offsetWidth
     : previewImage.value.offsetHeight;
@@ -62,14 +97,24 @@ function getPanBounds(): { maxX: number; maxY: number } {
   };
 }
 
+/**
+ * 按当前容器和图片尺寸更新可拖拽状态并限制已有偏移。
+ * @returns {void} 无返回值
+ */
 function updatePanState(): void {
-  const { maxX, maxY } = getPanBounds();
+  const {
+    maxX, maxY
+  } = getPanBounds();
 
   canDrag.value = maxX > 0 || maxY > 0;
   offsetX.value = Math.min(maxX, Math.max(-maxX, offsetX.value));
   offsetY.value = Math.min(maxY, Math.max(-maxY, offsetY.value));
 }
 
+/**
+ * 恢复初始旋转、缩放和居中位置，等 DOM 更新后重新测量。
+ * @returns {void} 无返回值
+ */
 function resetTransform(): void {
   scale.value = 1;
   rotation.value = 0;
@@ -78,29 +123,48 @@ function resetTransform(): void {
   void nextTick(updatePanState);
 }
 
+/**
+ * 关闭预览并释放当前指针捕获，避免拖拽状态延续到下一张图片。
+ * @returns {void} 无返回值
+ */
 function close(): void {
-  if (dragState && stage.value?.hasPointerCapture(dragState.pointerId)) {
-    stage.value.releasePointerCapture(dragState.pointerId);
+  if (interaction.dragState && stage.value?.hasPointerCapture(interaction.dragState.pointerId)) {
+    stage.value.releasePointerCapture(interaction.dragState.pointerId);
   }
 
-  dragState = undefined;
+  interaction.dragState = undefined;
   dragging.value = false;
-  suppressClickAfterDrag = false;
+  interaction.suppressClickAfterDrag = false;
   visible.value = false;
 }
 
+/**
+ * 限制缩放范围并在渲染后更新移动边界。
+ * @param value 目标缩放倍数。
+ * @returns {void} 无返回值
+ */
 function setScale(value: number): void {
   scale.value = Math.min(MAX_SCALE, Math.max(MIN_SCALE, value));
   void nextTick(updatePanState);
 }
 
+/**
+ * 旋转图片并根据新的宽高关系更新边界。
+ * @param degrees 旋转角度，正数为顺时针。
+ * @returns {void} 无返回值
+ */
 function rotate(degrees: number): void {
   rotation.value += degrees;
   void nextTick(updatePanState);
 }
 
+/**
+ * 仅接收首个主按键指针，记录拖拽起点并捕获后续移动。
+ * @param event 预览区域的指针按下事件。
+ * @returns {void} 无返回值
+ */
 function startDragging(event: PointerEvent): void {
-  if (event.button !== 0) {
+  if (event.button !== 0 || interaction.dragState) {
     return;
   }
 
@@ -110,44 +174,59 @@ function startDragging(event: PointerEvent): void {
     return;
   }
 
-  dragState = {
+  interaction.dragState = {
     pointerId: event.pointerId,
     startX: event.clientX,
     startY: event.clientY,
     startOffsetX: offsetX.value,
     startOffsetY: offsetY.value
   };
-  suppressClickAfterDrag = false;
+  interaction.suppressClickAfterDrag = false;
   dragging.value = true;
   stage.value.setPointerCapture(event.pointerId);
   event.preventDefault();
 }
 
+/**
+ * 按起点累计位移并限制在可移动范围内。
+ * @param event 当前拖拽指针的移动事件。
+ * @returns {void} 无返回值
+ */
 function dragImage(event: PointerEvent): void {
-  if (!dragState || event.pointerId !== dragState.pointerId) {
+  if (!interaction.dragState || event.pointerId !== interaction.dragState.pointerId) {
     return;
   }
 
-  const { maxX, maxY } = getPanBounds();
-  const movedX = event.clientX - dragState.startX;
-  const movedY = event.clientY - dragState.startY;
+  const {
+    maxX, maxY
+  } = getPanBounds();
+
+  const movedX = event.clientX - interaction.dragState.startX;
+
+  const movedY = event.clientY - interaction.dragState.startY;
 
   if (Math.abs(movedX) > 3 || Math.abs(movedY) > 3) {
-    suppressClickAfterDrag = true;
+    interaction.suppressClickAfterDrag = true;
   }
 
   offsetX.value = Math.min(
-    maxX,
-    Math.max(-maxX, dragState.startOffsetX + movedX)
+      maxX,
+      Math.max(-maxX, interaction.dragState.startOffsetX + movedX)
   );
   offsetY.value = Math.min(
-    maxY,
-    Math.max(-maxY, dragState.startOffsetY + movedY)
+      maxY,
+      Math.max(-maxY, interaction.dragState.startOffsetY + movedY)
   );
 }
 
+/**
+ * 仅结束匹配的拖拽，正常松开时保留拖动后的点击抑制状态。
+ * @param event 指针松开或取消事件。
+ * @param cancelled 是否由浏览器取消拖拽，默认否。
+ * @returns {void} 无返回值
+ */
 function stopDragging(event: PointerEvent, cancelled = false): void {
-  if (!dragState || event.pointerId !== dragState.pointerId) {
+  if (!interaction.dragState || event.pointerId !== interaction.dragState.pointerId) {
     return;
   }
 
@@ -155,27 +234,38 @@ function stopDragging(event: PointerEvent, cancelled = false): void {
     stage.value.releasePointerCapture(event.pointerId);
   }
 
-  dragState = undefined;
+  interaction.dragState = undefined;
   dragging.value = false;
 
   if (cancelled) {
-    suppressClickAfterDrag = false;
+    interaction.suppressClickAfterDrag = false;
   }
 }
 
+/**
+ * 单击预览空白区域时关闭，忽略拖动结束时的合成点击。
+ * @param event 预览区域点击事件。
+ * @returns {void} 无返回值
+ */
 function handleStageClick(event: MouseEvent): void {
   if (event.target !== event.currentTarget) {
     return;
   }
 
-  if (suppressClickAfterDrag) {
-    suppressClickAfterDrag = false;
+  if (interaction.suppressClickAfterDrag) {
+    interaction.suppressClickAfterDrag = false;
+
     return;
   }
 
   close();
 }
 
+/**
+ * 使用浏览器实际加载的图片地址及替代文本打开预览。
+ * @param clickedImage 用户点击的正文图片。
+ * @returns {void} 无返回值
+ */
 function openFromImage(clickedImage: HTMLImageElement): void {
   const url = clickedImage.currentSrc || clickedImage.src;
 
@@ -189,6 +279,11 @@ function openFromImage(clickedImage: HTMLImageElement): void {
   visible.value = true;
 }
 
+/**
+ * 委托处理正文图片的普通左键点击，保留修饰键及禁用预览的默认行为。
+ * @param event 文档捕获阶段的点击事件。
+ * @returns {void} 无返回值
+ */
 function handleDocumentClick(event: MouseEvent): void {
   if (
     event.button !== 0
@@ -200,7 +295,9 @@ function handleDocumentClick(event: MouseEvent): void {
     return;
   }
 
-  const target = event.target;
+  const {
+    target
+  } = event;
 
   if (!(target instanceof HTMLImageElement) || !target.matches(IMAGE_SELECTOR)) {
     return;
@@ -211,70 +308,128 @@ function handleDocumentClick(event: MouseEvent): void {
   openFromImage(target);
 }
 
+/**
+ * 限制弹层焦点范围，并支持关闭、缩放和方向键移动。
+ * @param event 窗口键盘事件。
+ * @returns {void} 无返回值
+ */
 function handleKeydown(event: KeyboardEvent): void {
   if (!visible.value || event.defaultPrevented || event.metaKey || event.ctrlKey || event.altKey) {
     return;
   }
 
   if (event.key === "Tab") {
+
     // 预览是模态界面，聚焦范围限定在当前面板内，避免键盘操作落到遮罩后方。
     const controls = viewer.value?.querySelectorAll<HTMLElement>("button:not([disabled]), [tabindex='0']");
-    if (!controls?.length) return;
-    const first = controls[0];
+
+    if (!controls?.length) {
+      return;
+    }
+
+    const [
+      first
+    ] = controls;
+
     const last = controls[controls.length - 1];
+
     const current = document.activeElement;
-    if (!viewer.value?.contains(current) || (event.shiftKey ? current === first : current === last)) {
+
+    if (!viewer.value?.contains(current) || current === (event.shiftKey ? first : last)) {
       event.preventDefault();
       (event.shiftKey ? last : first).focus();
     }
+
     return;
   }
 
-  if (event.key === "Escape") {
-    close();
-  } else if (event.key === "+" || event.key === "=") {
-    setScale(scale.value + SCALE_STEP);
-  } else if (event.key === "-") {
-    setScale(scale.value - SCALE_STEP);
-  } else if (event.target === stage.value && ["ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown"].includes(event.key)) {
-    // 键盘也能移动放大后的图片，不要求一定通过拖拽操作。
-    const step = 40;
-    if (event.key === "ArrowLeft") offsetX.value += step;
-    if (event.key === "ArrowRight") offsetX.value -= step;
-    if (event.key === "ArrowUp") offsetY.value += step;
-    if (event.key === "ArrowDown") offsetY.value -= step;
-    updatePanState();
-  } else {
-    return;
+  // 方向键仅在预览区域获得焦点时平移图片，其他控件保留原生键盘行为。
+  const step = 40;
+
+  switch (event.key) {
+    case "Escape": {
+      close();
+
+      break;
+    }
+    case "+":
+    case "=": {
+      setScale(scale.value + SCALE_STEP);
+
+      break;
+    }
+    case "-": {
+      setScale(scale.value - SCALE_STEP);
+
+      break;
+    }
+    case "ArrowLeft":
+    case "ArrowRight":
+    case "ArrowUp":
+    case "ArrowDown": {
+      if (event.target !== stage.value) {
+        return;
+      }
+
+      if (event.key === "ArrowLeft" || event.key === "ArrowRight") {
+        offsetX.value += event.key === "ArrowLeft" ? step : -step;
+      } else {
+        offsetY.value += event.key === "ArrowUp" ? step : -step;
+      }
+
+      updatePanState();
+
+      break;
+    }
+    default: {
+      return;
+    }
   }
 
   event.preventDefault();
 }
 
+/**
+ * 按滚轮方向执行一次小幅缩放。
+ * @param event 图片预览区域的滚轮事件。
+ * @returns {void} 无返回值
+ */
 function handleWheel(event: WheelEvent): void {
-  setScale(
-    scale.value + (event.deltaY < 0 ? WHEEL_SCALE_STEP : -WHEEL_SCALE_STEP)
-  );
+  setScale(scale.value + (event.deltaY < 0 ? WHEEL_SCALE_STEP : -WHEEL_SCALE_STEP));
 }
 
 watch(visible, value => {
   if (value) {
-    previousFocus = document.activeElement instanceof HTMLElement ? document.activeElement : undefined;
-    previousBodyOverflow = document.body.style.overflow;
+    interaction.previousFocus = document.activeElement instanceof HTMLElement ? document.activeElement : undefined;
+    interaction.previousBodyOverflow = document.body.style.overflow;
     document.body.style.overflow = "hidden";
-    bodyLocked = true;
-    void nextTick(() => { if (visible.value) closeButton.value?.focus({ preventScroll: true }); });
+    interaction.bodyLocked = true;
+    void nextTick(() => {
+      if (visible.value) {
+        closeButton.value?.focus({
+          preventScroll: true
+        });
+      }
+    });
+
     return;
   }
 
-  if (bodyLocked) document.body.style.overflow = previousBodyOverflow;
-  bodyLocked = false;
-  previousFocus?.focus({ preventScroll: true });
-  previousFocus = undefined;
+  if (interaction.bodyLocked) {
+    document.body.style.overflow = interaction.previousBodyOverflow;
+  }
+
+  interaction.bodyLocked = false;
+  interaction.previousFocus?.focus({
+    preventScroll: true
+  });
+  interaction.previousFocus = undefined;
 });
 
 onMounted(() => {
-  document.addEventListener("click", handleDocumentClick, true);
+  document.addEventListener("click", handleDocumentClick, {
+    capture: true
+  });
   window.addEventListener("keydown", handleKeydown);
   window.addEventListener("resize", updatePanState);
 });
@@ -283,7 +438,10 @@ onBeforeUnmount(() => {
   document.removeEventListener("click", handleDocumentClick, true);
   window.removeEventListener("keydown", handleKeydown);
   window.removeEventListener("resize", updatePanState);
-  if (bodyLocked) document.body.style.overflow = previousBodyOverflow;
+
+  if (interaction.bodyLocked) {
+    document.body.style.overflow = interaction.previousBodyOverflow;
+  }
 });
 </script>
 
@@ -306,7 +464,10 @@ onBeforeUnmount(() => {
         aria-label="关闭图片预览"
         @click="close"
       >
-        <UiIcon name="close" :size="22" />
+        <UiIcon
+          name="close"
+          :size="22"
+        />
       </button>
 
       <div
@@ -337,7 +498,7 @@ onBeforeUnmount(() => {
           }"
           @load="updatePanState"
           @pointerdown="startDragging"
-        >
+        />
       </div>
 
       <div class="docs-image-viewer__toolbar">
@@ -348,7 +509,18 @@ onBeforeUnmount(() => {
           :disabled="scale <= MIN_SCALE"
           @click="setScale(scale - SCALE_STEP)"
         >
-          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" aria-hidden="true"><path d="M5 12h14" /></svg>
+          <svg
+            width="18"
+            height="18"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="1.7"
+            stroke-linecap="round"
+            aria-hidden="true"
+          >
+            <path d="M5 12h14" />
+          </svg>
         </button>
         <span>{{ Math.round(scale * 100) }}%</span>
         <button
@@ -358,7 +530,18 @@ onBeforeUnmount(() => {
           :disabled="scale >= MAX_SCALE"
           @click="setScale(scale + SCALE_STEP)"
         >
-          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" aria-hidden="true"><path d="M5 12h14M12 5v14" /></svg>
+          <svg
+            width="18"
+            height="18"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="1.7"
+            stroke-linecap="round"
+            aria-hidden="true"
+          >
+            <path d="M5 12h14M12 5v14" />
+          </svg>
         </button>
         <button
           type="button"
@@ -366,7 +549,19 @@ onBeforeUnmount(() => {
           aria-label="向左旋转图片"
           @click="rotate(-90)"
         >
-          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12a9 9 0 1 1 3 6.7M3 4v8h8" /></svg>
+          <svg
+            width="18"
+            height="18"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="1.7"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+            aria-hidden="true"
+          >
+            <path d="M3 12a9 9 0 1 1 3 6.7M3 4v8h8" />
+          </svg>
         </button>
         <button
           type="button"
@@ -374,7 +569,19 @@ onBeforeUnmount(() => {
           aria-label="向右旋转图片"
           @click="rotate(90)"
         >
-          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a9 9 0 1 0-3 6.7M21 4v8h-8" /></svg>
+          <svg
+            width="18"
+            height="18"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="1.7"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+            aria-hidden="true"
+          >
+            <path d="M21 12a9 9 0 1 0-3 6.7M21 4v8h-8" />
+          </svg>
         </button>
       </div>
     </div>
@@ -383,27 +590,28 @@ onBeforeUnmount(() => {
 
 <style scoped>
 .docs-image-viewer {
-  position: fixed;
-  z-index: 10000;
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 8px;
-  inset: 0;
+  position: fixed;
+  z-index: 10000;
+
   /* 关闭按钮、画布和工具栏独立占位，低高度或窄屏下也不会覆盖图片。 */
   padding: max(16px, env(safe-area-inset-top)) max(16px, env(safe-area-inset-right)) max(16px, env(safe-area-inset-bottom)) max(16px, env(safe-area-inset-left));
   background: rgb(12 12 24 / 94%);
+  gap: 8px;
+  inset: 0;
 }
 
 .docs-image-viewer__stage {
   display: flex;
-  overflow: hidden;
+  flex: 1;
   align-items: center;
   justify-content: center;
-  flex: 1;
   width: 100%;
-  min-height: 0;
   min-width: 0;
+  min-height: 0;
+  overflow: hidden;
 }
 
 .docs-image-viewer__image {
@@ -426,30 +634,34 @@ onBeforeUnmount(() => {
 
 .docs-image-viewer button {
   display: inline-flex;
+  flex: none;
   align-items: center;
   justify-content: center;
-  flex: none;
   border: 1px solid rgb(255 255 255 / 16%);
-  color: #fff;
   background: rgb(255 255 255 / 10%);
-  cursor: pointer;
   line-height: var(--ms-form-line-height, 20px);
-  transition: background-color var(--ms-motion-fast) ease, border-color var(--ms-motion-fast) ease;
+  cursor: pointer;
+  color: #fff;
+  transition:
+    background-color var(--ms-motion-fast) ease,
+    border-color var(--ms-motion-fast) ease;
 }
 
 .docs-image-viewer button:hover:not(:disabled) {
   border-color: rgb(165 180 252 / 65%);
   background: rgb(165 180 252 / 20%);
 }
+
 .docs-image-viewer button:disabled {
+  opacity: 0.5;
   cursor: not-allowed;
-  opacity: .5;
 }
 
 .docs-image-viewer button:focus-visible {
   outline: 2px solid #a5b4fc;
   outline-offset: 3px;
 }
+
 .docs-image-viewer__stage:focus-visible {
   outline: 2px solid #a5b4fc;
   outline-offset: -2px;
@@ -457,39 +669,40 @@ onBeforeUnmount(() => {
 
 .docs-image-viewer__close {
   align-self: flex-end;
+  border-radius: var(--ms-form-radius, 8px);
   width: var(--ms-form-height, 44px);
   height: var(--ms-form-height, 44px);
-  border-radius: var(--ms-form-radius, 8px);
 }
 
 .docs-image-viewer__toolbar {
   display: flex;
+  flex: none;
+  flex-wrap: wrap;
   align-items: center;
   justify-content: center;
-  flex-wrap: wrap;
-  flex: none;
-  max-width: 100%;
-  gap: 8px;
   padding: 10px;
   border: 1px solid rgb(255 255 255 / 16%);
   border-radius: var(--ms-radius-lg);
-  color: #fff;
-  background: #232438;
   box-shadow: var(--ms-shadow-dialog);
+  background: #232438;
+  max-width: 100%;
   font-size: var(--ms-font-caption);
-  font-variant-numeric: tabular-nums;
   white-space: nowrap;
+  color: #fff;
+  gap: 8px;
+  font-variant-numeric: tabular-nums;
 }
+
 .docs-image-viewer__toolbar span {
   min-width: 48px;
   text-align: center;
 }
 
 .docs-image-viewer__toolbar button {
-  min-width: var(--ms-form-height, 44px);
-  height: var(--ms-form-height, 44px);
   padding: 0 8px;
   border-radius: var(--ms-form-radius, 8px);
+  min-width: var(--ms-form-height, 44px);
+  height: var(--ms-form-height, 44px);
 }
 
 @media (max-width: 640px) {
@@ -497,10 +710,11 @@ onBeforeUnmount(() => {
     padding: 8px;
   }
 }
+
 @media (min-width: 960px) {
   .docs-image-viewer {
-    background: rgb(12 12 24 / 92%);
     padding: 28px 32px 32px;
+    background: rgb(12 12 24 / 92%);
   }
 
   .docs-image-viewer__stage {
@@ -508,13 +722,13 @@ onBeforeUnmount(() => {
   }
 
   .docs-image-viewer__toolbar {
-    gap: 8px;
     padding: 10px 14px;
     border: 1px solid rgb(255 255 255 / 18%);
     border-radius: var(--ms-radius-lg);
-    background: #232438;
     box-shadow: var(--ms-shadow-dialog);
+    background: #232438;
     font-size: 13px;
+    gap: 8px;
     font-variant-numeric: tabular-nums;
   }
 
@@ -530,4 +744,3 @@ onBeforeUnmount(() => {
   }
 }
 </style>
-

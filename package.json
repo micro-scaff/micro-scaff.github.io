@@ -9,18 +9,20 @@
   "scripts": {
     "copy:md": "rm -fr src && node ./scripts/copy-markdown-files.js",
     "update:packages": "bash scripts/update-packages.sh",
-    "boot": "rm -fr packages/ && npm i && npm run update:packages",
+    "boot": "npm i && npm run update:packages",
     "docs:dev": "npm run copy:md && vitepress dev",
     "docs:build": "npm run copy:md && vitepress build",
     "docs:preview": "vitepress preview",
-    "docs:check": "npm run docs:build && node --test scripts/tests/*.test.mjs",
-    "lint": "node scripts/lint.mjs"
+    "docs:check": "npm run docs:build && npm run typecheck && node --test scripts/tests/*.test.mjs",
+    "lint": "node scripts/lint.mjs",
+    "typecheck": "vue-tsc --noEmit -p tsconfig.json"
   },
   "devDependencies": {
     "@mediapipe/tasks-vision": "1.5.0",
     "@mt-kit/eslint-config": "^3.3.0",
     "@mt-kit/prettier-config": "^2.1.0",
     "@mt-kit/stylelint-config": "^2.1.2",
+    "@types/mark.js": "^8.11.12",
     "@types/node": "^26.0.1",
     "eslint": "^10.4.0",
     "mark.js": "^8.11.1",
@@ -29,6 +31,8 @@
     "prettier": "^3.9.4",
     "shiki": "^4.5.0",
     "stylelint": "^16.26.1",
-    "vitepress": "^2.0.0-alpha.17"
+    "typescript": "^6.0.3",
+    "vitepress": "^2.0.0-alpha.17",
+    "vue-tsc": "^3.4.4"
   }
 }

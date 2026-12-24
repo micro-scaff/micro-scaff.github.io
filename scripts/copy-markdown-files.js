@@ -27,51 +27,68 @@
  * targetFileName:
  * - 普通文件模式下可选，用于把单个复制文件输出为指定文件名。
  */
-import fs from "fs";
-import { writeDocumentCatalog } from "./utils/document-catalog.js";
-import path from "path";
-import { fileURLToPath } from "url";
+import fs from "node:fs";
+import path from "node:path";
 
-const __filename = fileURLToPath(import.meta.url);
-const __dirname = path.dirname(__filename);
-const projectRoot = path.resolve(__dirname, "..");
+import {
+  writeDocumentCatalog
+} from "./utils/document-catalog.js";
+import executeFileCopy from "./utils/execute-file-copy.js";
+import {
+  projectRoot
+} from "./utils/execute-file-copy-constants.js";
+import copyProjectDocs from "./copy-project-docs.js";
 
 const copyConfigs = [
   {
     outDir: "src/micro-tools",
     entry: "packages/micro-tools",
-    ignore: ["packages-demo", "packages-docs"],
+    ignore: [
+      "packages-demo",
+      "packages-docs"
+    ],
     file: /^packages-/
   },
   {
     outDir: "src/learn",
     entry: "packages/learn",
     copyFiles: true,
-    file: [/\.md$/, /^images\//, /(?:^|\/)assets\//]
+    file: [
+      /\.md$/,
+      /^images\//,
+      /(?:^|\/)assets\//
+    ]
   },
   {
     outDir: "src/interview-files",
     entry: "packages/interview-files",
     copyFiles: true,
-    file: [/\.md$/, /(?:^|\/)assets\//]
+    file: [
+      /\.md$/,
+      /(?:^|\/)assets\//
+    ]
   }
 ];
-
-import { executeFileCopy } from "./utils/index.js";
-import copyProjectDocs from "./copy-project-docs.js";
 
 executeFileCopy(copyConfigs);
 copyProjectDocs();
 
 // 首页源码保留在仓库根目录，copy:md 清空并重建 src 后再复制到内容根目录。
 fs.copyFileSync(
-  path.join(projectRoot, "index.md"),
-  path.join(projectRoot, "src/index.md")
+    path.join(projectRoot, "index.md"),
+    path.join(projectRoot, "src/index.md")
 );
+
 // 站点独立功能页同样从仓库内的持久源码复制，不写入 packages。
-for (const page of ["document-center", "developer-tools"]) {
+for (const page of [
+  "document-center",
+  "developer-tools"
+]) {
   const output = path.join(projectRoot, "src", page);
-  fs.mkdirSync(output, { recursive: true });
+
+  fs.mkdirSync(output, {
+    recursive: true
+  });
   fs.copyFileSync(path.join(projectRoot, "pages", page, "index.md"), path.join(output, "index.md"));
 }
 
@@ -79,25 +96,55 @@ for (const page of ["document-center", "developer-tools"]) {
 // 与 src 保留同一相对结构，预览、下载和媒体播放共用稳定 URL。
 // 每次重建先清理，避免已删除的附件继续被发布。
 // 目录 ZIP 由预览插件按引用生成；重建前清理旧版本归档。
-fs.rmSync(path.join(projectRoot, "public/attachment-archives"), { recursive: true, force: true });
+fs.rmSync(path.join(projectRoot, "public/attachment-archives"), {
+  recursive: true,
+  force: true
+});
 const attachmentsRoot = path.join(projectRoot, "public/attachments");
-fs.rmSync(attachmentsRoot, { recursive: true, force: true });
+
+fs.rmSync(attachmentsRoot, {
+  recursive: true,
+  force: true
+});
+
+/**
+ * 递归定位附件根目录并完整复制，保留隐藏文件及与文章相同的相对路径。
+ * @param {string} directory 本次扫描的生成目录绝对路径。
+ * @returns {void} 无返回值。
+ */
 function copyAttachments(directory) {
-  for (const entry of fs.readdirSync(directory, { withFileTypes: true })) {
-    if (!entry.isDirectory()) continue;
+  const entries = fs.readdirSync(directory, {
+    withFileTypes: true
+  });
+
+  for (const entry of entries) {
+    if (!entry.isDirectory()) {
+      continue;
+    }
+
     const source = path.join(directory, entry.name);
+
     if (entry.name === "assets") {
       const target = path.join(attachmentsRoot, path.relative(path.join(projectRoot, "src"), source));
-      fs.mkdirSync(path.dirname(target), { recursive: true });
-      fs.cpSync(source, target, { recursive: true });
+
+      fs.mkdirSync(path.dirname(target), {
+        recursive: true
+      });
+      fs.cpSync(source, target, {
+        recursive: true
+      });
     } else {
       copyAttachments(source);
     }
   }
 }
+
 copyAttachments(path.join(projectRoot, "src"));
 
 // 最后更新菜单快照：开发服务只会读取完整目录，并在此文件更新后重载配置。
-const { writeDirectorySnapshot } = await import("../.vitepress/menu/directory-snapshot.ts");
+const {
+  writeDirectorySnapshot
+} = await import("../.vitepress/menu/directory-snapshot.ts");
+
 writeDocumentCatalog(projectRoot);
 await writeDirectorySnapshot();

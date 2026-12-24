@@ -1,8 +1,18 @@
-import fs from "fs";
-import path from "path";
-import { projectRoot, readmeFileName } from "./execute-file-copy-constants.js";
-import { copyMatchedFiles } from "./execute-file-copy-matched-files.js";
-import { copyEntryReadme, copyPackageReadmes } from "./execute-file-copy-package-readmes.js";
+/** 根据配置分派普通文件与 npm 包说明复制任务，统一校验每个输入目录。 */
+import fs from "node:fs";
+import path from "node:path";
+
+import {
+  projectRoot,
+  readmeFileName
+} from "./execute-file-copy-constants.js";
+import {
+  copyMatchedFiles
+} from "./execute-file-copy-matched-files.js";
+import {
+  copyEntryReadme,
+  copyPackageReadmes
+} from "./execute-file-copy-package-readmes.js";
 
 /**
  * 执行文件复制操作。
@@ -38,18 +48,21 @@ import { copyEntryReadme, copyPackageReadmes } from "./execute-file-copy-package
  *   ignore?: Array<string | RegExp>;
  *   targetFileName?: string;
  * }>} files 复制配置列表
+ * @returns {void} 无返回值。
  */
 export default function executeFileCopy(files) {
-  files.forEach(({
+  for (const {
     outDir,
     entry,
     copyFiles = false,
     file,
     ignore = [],
     targetFileName
-  }) => {
+  } of files) {
     const outputDir = path.resolve(projectRoot, outDir);
+
     const entryDir = path.resolve(projectRoot, entry);
+
     const entryReadmePath = path.join(entryDir, readmeFileName);
 
     if (!fs.existsSync(entryDir)) {
@@ -62,14 +75,16 @@ export default function executeFileCopy(files) {
 
     if (copyFiles) {
       copyMatchedFiles(entryDir, outputDir, file, ignore, targetFileName);
-      return;
+
+      continue;
     }
 
     if (!file && fs.existsSync(entryReadmePath)) {
       copyEntryReadme(entryDir, outputDir);
-      return;
+
+      continue;
     }
 
     copyPackageReadmes(entryDir, outputDir, file, ignore);
-  });
+  }
 }

@@ -1,42 +1,43 @@
-/* Home and article pages share the same quiet indigo accents. */
+/** 共享首页与正文的品牌配色、标题层次和阅读布局。 */
 .VPHome .VPHero {
   position: relative;
   isolation: isolate;
 }
 
 .VPHome .VPHero::before {
+  content: "";
   position: absolute;
-  inset: 0;
   z-index: -1;
   background:
-    radial-gradient(ellipse at 82% 25%, var(--vp-c-brand-soft), transparent 58%),
-    linear-gradient(var(--ms-border) 1px, transparent 1px),
-    linear-gradient(90deg, var(--ms-border) 1px, transparent 1px);
-  background-size: auto, 48px 48px, 48px 48px;
+    radial-gradient(ellipse at 82% 25%, var(--vp-c-brand-soft), transparent 58%), linear-gradient(var(--ms-border) 1px, transparent 1px), linear-gradient(90deg, var(--ms-border) 1px, transparent 1px);
+  background-size:
+    auto,
+    48px 48px,
+    48px 48px;
+  inset: 0;
   mask-image: linear-gradient(#0002, transparent 95%);
   pointer-events: none;
-  content: "";
 }
 
 .home-hero-kicker {
   display: inline-flex;
   align-items: center;
-  gap: 8px;
   margin-bottom: 12px;
   padding: 5px 10px;
   border: 1px solid var(--ms-border);
   border-radius: 24px;
   background: var(--ms-surface);
-  color: var(--vp-c-text-2);
-  font-size: 12px;
   line-height: 1.6;
+  font-size: 12px;
+  color: var(--vp-c-text-2);
+  gap: 8px;
 }
 
 .home-hero-kicker > span {
-  width: 6px;
-  height: 6px;
   border-radius: 50%;
   background: var(--vp-c-brand-1);
+  width: 6px;
+  height: 6px;
 }
 
 .VPHome .home-map-card {
@@ -59,25 +60,25 @@
 
 .Layout .VPDoc .vp-doc h1 {
   margin-bottom: 24px;
+  line-height: 1.4;
   font-size: clamp(28px, 2.4vw, 36px);
   font-weight: 700;
   letter-spacing: -0.035em;
-  line-height: 1.4;
   text-wrap: balance;
 }
 
 .Layout .VPDoc .vp-doc h2 {
   margin-top: 40px;
-  border-top-color: var(--ms-border);
   padding-top: 24px;
-  font-size: 24px;
+  border-top-color: var(--ms-border);
   line-height: 1.5;
+  font-size: 24px;
 }
 
 .Layout .VPDoc .vp-doc h3 {
   margin-top: 28px;
-  font-size: 20px;
   line-height: 1.6;
+  font-size: 20px;
 }
 
 .Layout .VPDoc .vp-doc :is(p, li) {
@@ -102,14 +103,14 @@
 
 .Layout .VPDoc .vp-doc .custom-block {
   margin: 24px 0;
+  padding: 18px 20px;
   border: 1px solid var(--ms-border);
   border-radius: var(--ms-radius-md);
-  padding: 18px 20px;
 }
 
 .Layout .VPDoc .vp-doc .custom-block :is(p, li) {
-  font-size: 14px;
   line-height: 1.8;
+  font-size: 14px;
 }
 
 .Layout .VPDoc .vp-doc div[class*="language-"] {
@@ -123,8 +124,8 @@
 }
 
 .Layout .VPDoc .vp-doc :not(pre) > code {
-  border-radius: var(--ms-radius-sm);
   padding: 3px 6px;
+  border-radius: var(--ms-radius-sm);
   font-size: 0.875em;
 }
 
@@ -134,10 +135,10 @@
 }
 
 .Layout .VPDoc .vp-doc :is(th, td) {
-  border-color: var(--ms-border);
   padding: 10px 16px;
-  font-size: 14px;
+  border-color: var(--ms-border);
   line-height: 1.75;
+  font-size: 14px;
 }
 
 .Layout .VPDoc .vp-doc th {
@@ -151,11 +152,13 @@
 }
 
 .Layout .VPDocFooter .pager-link {
+  padding: 18px 20px;
   border-color: var(--ms-border);
   border-radius: var(--ms-radius-md);
-  padding: 18px 20px;
   background: var(--ms-surface-muted);
-  transition: border-color var(--ms-motion-fast) ease, background-color var(--ms-motion-fast) ease;
+  transition:
+    border-color var(--ms-motion-fast) ease,
+    background-color var(--ms-motion-fast) ease;
 }
 
 .Layout .VPDocFooter .pager-link .title {
@@ -170,9 +173,9 @@
 }
 
 .Layout :is(.VPDocFooter, .vp-doc) a:focus-visible {
+  border-radius: 3px;
   outline: 2px solid var(--vp-c-brand-1);
   outline-offset: 3px;
-  border-radius: 3px;
 }
 
 @media (max-width: 639px) {
@@ -189,7 +192,6 @@
   .Layout .VPDoc .vp-doc .custom-block {
     padding: 16px;
   }
-
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -210,12 +212,13 @@
 
 /* 行内图标紧跟最后一个文字，过长 URL 可先折行，避免图标孤立在下一行。 */
 .Layout .VPDoc .vp-doc a.doc-link-external:not(:has(img, svg))::after {
+  content: "\2060";
   display: inline;
+  background-color: currentcolor;
   padding-inline-start: 1.1em;
   margin-inline-start: 0.2em;
-  background-color: currentColor;
-  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M14 3h7v7M21 3 10 14M10 3H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-5'/%3E%3C/svg%3E") center / 0.9em 0.9em no-repeat;
-  content: "\2060";
+  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M14 3h7v7M21 3 10 14M10 3H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-5'/%3E%3C/svg%3E")
+    center / 0.9em 0.9em no-repeat;
 }
 
 /* A new tab does not make an internal reference an external website. */
@@ -244,10 +247,10 @@
 }
 
 .home-category-marker .home-card-number {
-  width: auto;
-  height: auto;
   border: 0;
   background: transparent;
+  width: auto;
+  height: auto;
   font-size: var(--ms-font-caption);
 }
 
@@ -266,19 +269,19 @@
 }
 
 .home-reading-panel {
-  min-width: 0;
   padding: 20px;
   border: 1px solid var(--ms-border);
   border-radius: var(--ms-radius);
   background: var(--ms-surface);
+  min-width: 0;
 }
 
 .home-reading-heading {
   display: flex;
-  align-items: center;
   flex-wrap: wrap;
-  gap: 10px;
+  align-items: center;
   margin-bottom: 16px;
+  gap: 10px;
 }
 
 .home-reading-heading > svg {
@@ -286,26 +289,26 @@
 }
 
 .home-reading-heading h2 {
+  line-height: 1.6;
   font-size: 19px;
   font-weight: 650;
-  line-height: 1.6;
 }
 
 .home-reading-heading > span {
   margin-left: auto;
-  color: var(--vp-c-text-2);
   font-size: var(--ms-font-caption);
+  color: var(--vp-c-text-2);
 }
 
 .home-document-link {
   display: flex;
   align-items: center;
-  gap: 12px;
-  min-width: 0;
-  min-height: 64px;
   padding: 12px 8px;
   border-top: 1px solid var(--ms-border);
   border-radius: var(--ms-radius-sm);
+  min-width: 0;
+  min-height: 64px;
+  gap: 12px;
 }
 
 .home-document-link > svg,
@@ -327,18 +330,18 @@
 }
 
 .home-document-title {
-  color: var(--vp-c-text-1);
+  line-height: 1.7;
   font-size: 14px;
   font-weight: 550;
-  line-height: 1.7;
+  color: var(--vp-c-text-1);
 }
 
 .home-document-section,
 .home-document-link time,
 .home-document-empty {
-  color: var(--vp-c-text-2);
-  font-size: var(--ms-font-caption);
   line-height: 1.7;
+  font-size: var(--ms-font-caption);
+  color: var(--vp-c-text-2);
 }
 
 .home-document-link time {
@@ -372,13 +375,15 @@
 
 @media (min-width: 768px) {
   .Layout .VPNavBarSearchButton {
-    min-height: var(--ms-form-height, 44px);
+    padding: 8px var(--ms-form-padding, 12px);
     border: 1px solid var(--ms-border);
     border-radius: var(--ms-radius-md);
     background: var(--ms-surface-muted);
-    padding: 8px var(--ms-form-padding, 12px);
+    min-height: var(--ms-form-height, 44px);
     line-height: var(--ms-form-line-height, 20px);
-    transition: border-color var(--ms-motion-fast) ease, background-color var(--ms-motion-fast) ease;
+    transition:
+      border-color var(--ms-motion-fast) ease,
+      background-color var(--ms-motion-fast) ease;
   }
 
   .Layout .VPNavBarSearchButton .text {
@@ -387,15 +392,15 @@
 
   .Layout .VPNavBarSearchButton .keys {
     margin-left: auto;
-    padding-block: 3px;
-    line-height: 16px;
     background: var(--ms-surface);
+    line-height: 16px;
+    padding-block: 3px;
   }
 
   .Layout .VPNavBarSearchButton:hover {
     border-color: var(--vp-c-brand-1);
-    color: var(--vp-c-brand-1);
     background: var(--vp-c-brand-soft);
+    color: var(--vp-c-brand-1);
   }
 }
 
@@ -435,7 +440,6 @@
     flex-basis: 100%;
     margin-left: 30px;
   }
-
 }
 
 .VPDoc .vp-doc mark.search-result-match {
@@ -443,7 +447,6 @@
   background-color: var(--vp-local-search-highlight-bg, #fff0a6);
   color: var(--vp-local-search-highlight-text, #312600);
 }
-
 
 /* Quiet article surfaces offer stronger hierarchy without adding decorative UI. */
 .Layout .VPDoc .vp-doc .custom-block.tip {

@@ -3,7 +3,7 @@
 # 根据 .gitmodules 拉取或更新 packages 目录下的外部仓库。
 # 设计目标：
 # - 让协作者只需要执行 npm run update:packages
-# - 仓库不存在时自动 clone，已存在时自动更新
+# - 仓库不存在时自动 clone，已存在时只做快进更新，保留本地文件
 # - 更新后把 push URL 设置为无效地址，避免本地误推到外部仓库
 set -euo pipefail
 
@@ -24,6 +24,7 @@ mkdir -p packages
 # 获取远端默认分支。
 # 优先读取 origin/HEAD；如果本地没有记录，就尝试从远端自动刷新。
 # 最后兜底为 main，匹配当前 micro-scaff 仓库的默认分支习惯。
+# 参数 $1 为仓库目录，标准输出为默认分支名称。
 get_default_branch() {
   local path="$1"
   local branch
@@ -46,6 +47,7 @@ get_default_branch() {
 # 参数来自 `git config --file .gitmodules --get-regexp`：
 # - key 形如 submodule.packages/micro-tools.path
 # - path 形如 packages/micro-tools
+# 更新成功或跳过时返回 0，Git 操作失败时由脚本终止后续更新。
 update_package() {
   local key="$1"
   local path="$2"
@@ -98,12 +100,19 @@ update_package() {
   echo "完成 ${path}：已更新 ${branch}，并禁用 push。"
 }
 
+# 提交外部仓库指针。CI 和已有暂存内容的本地仓库只更新文件，保留用户的提交边界。
+# 无参数。没有指针变更或不满足单独提交的条件时返回 0。
 commit_and_push_updates() {
   local message="update packages"
 
   # CI 流水线中没有必要提交和推送，且通常没有配置 git user.name / user.email。
   if [ "${CI:-}" = "true" ]; then
     echo "检测到 CI 环境，跳过自动提交和推送。"
+    return
+  fi
+
+  if ! git diff --cached --quiet; then
+    echo "暂存区已有改动，保留原有暂存内容并跳过自动提交和推送。"
     return
   fi
 
@@ -115,7 +124,7 @@ commit_and_push_updates() {
     return
   fi
 
-  git commit -m "${message}"
+  git commit --only -m "${message}" -- packages .gitmodules
   git push origin HEAD
 
   echo "已提交并推送：${message}"

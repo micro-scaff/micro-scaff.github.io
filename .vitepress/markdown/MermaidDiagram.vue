@@ -1,11 +1,6 @@
-<script lang="ts">
-// Mermaid 的配置是全局状态。同一页面中的组件共用队列，可避免多个图表
-// 在明暗主题初始化期间相互覆盖配置。
-let diagramId = 0;
-let renderQueue = Promise.resolve();
-</script>
-
 <script setup lang="ts">
+
+/** 在可缩放、可拖动的视口里按需渲染 Mermaid，离开页面时释放监听器并废弃旧任务。 */
 import {
   computed,
   nextTick,
@@ -14,27 +9,55 @@ import {
   ref,
   watch
 } from "vue";
-import { useData } from "vitepress";
+
+import {
+  useData
+} from "vitepress";
+
+import {
+  enqueueDiagram
+} from "./mermaid-queue.ts";
 
 const props = defineProps<{
+
   /** markdown 插件传入的 URI 编码 Mermaid 源码。 */
   source: string;
 }>();
 
-const { isDark } = useData();
+const {
+  isDark
+} = useData();
+
 const diagram = ref<HTMLElement>();
+
 const viewport = ref<HTMLElement>();
+
 const container = ref<HTMLElement>();
+
 const errorMessage = ref("");
+
 const rendering = ref(true);
+
 const zoomLevel = ref(1);
+
 const isFullscreen = ref(false);
+
 const canFullscreen = ref(false);
+
 const canDrag = ref(false);
+
 const isDragging = ref(false);
+
 const initialViewportHeight = ref<number>();
-const decodedSource = computed(() => decodeURIComponent(props.source));
-const zoomPercent = computed(() => `${Math.round(zoomLevel.value * 100)}%`);
+
+const decodedSource = computed(() => {
+  return decodeURIComponent(props.source);
+});
+
+const zoomPercent = computed(() => {
+  return `${Math.round(zoomLevel.value * 100)}%`;
+});
+
 const viewportStyle = computed(() => {
   if (isFullscreen.value || initialViewportHeight.value === undefined) {
     return undefined;
@@ -45,24 +68,37 @@ const viewportStyle = computed(() => {
   };
 });
 
-let componentRenderVersion = 0;
-let baseSvgSize: { width: number; height: number } | undefined;
-let dragState: {
-  pointerId: number;
-  startX: number;
-  startY: number;
-  scrollLeft: number;
-  scrollTop: number;
-} | undefined;
-let suppressClickAfterDrag = false;
+interface IDiagramView {
+  version: number;
+  baseSize?: { width: number;
+height: number; };
+  drag?: {
+    pointerId: number;
+    startX: number;
+    startY: number;
+    scrollLeft: number;
+    scrollTop: number;
+  };
+  suppressClick: boolean;
+  observer?: ResizeObserver;
+}
+
+// 拖拽和测量数据只供事件回调使用，每个实例单独持有，避免高频移动触发模板重绘。
+const view: IDiagramView = {
+  version: 0,
+  suppressClick: false
+};
 
 const MIN_ZOOM = 0.5;
+
 const MAX_ZOOM = 3;
+
 const ZOOM_STEP = 0.25;
 
 /**
  * 直接调整 SVG 的实际尺寸，而不是依赖兼容性不稳定的 CSS zoom。
  * 宽高变化会参与页面布局，所以放大后外层容器可以正确出现滚动条。
+ * @returns {void} 无返回值。
  */
 function applySvgZoom(): void {
   const svg = container.value?.querySelector<SVGSVGElement>("svg");
@@ -71,23 +107,29 @@ function applySvgZoom(): void {
     return;
   }
 
-  if (!baseSvgSize) {
+  if (!view.baseSize) {
     const bounds = svg.getBoundingClientRect();
-    baseSvgSize = {
+
+    view.baseSize = {
       width: bounds.width,
       height: bounds.height
     };
   }
 
-  svg.style.width = `${baseSvgSize.width * zoomLevel.value}px`;
-  svg.style.height = `${baseSvgSize.height * zoomLevel.value}px`;
+  svg.style.width = `${view.baseSize.width * zoomLevel.value}px`;
+  svg.style.height = `${view.baseSize.height * zoomLevel.value}px`;
   svg.style.maxWidth = "none";
   void nextTick(updateDragState);
 }
 
+/**
+ * 仅在图表超出视口时允许拖拽，避免影响普通滚动。
+ * @returns {void} 无返回值。
+ */
 function updateDragState(): void {
   if (!viewport.value) {
     canDrag.value = false;
+
     return;
   }
 
@@ -95,7 +137,10 @@ function updateDragState(): void {
     || viewport.value.scrollHeight > viewport.value.clientHeight;
 }
 
-/** 第一次成功渲染后锁定视口高度，后续缩放只改变内部 SVG。 */
+/**
+ * 第一次成功渲染后锁定视口高度，后续缩放只改变内部 SVG。
+ * @returns {void} 无返回值。
+ */
 function lockInitialViewportHeight(): void {
   if (!viewport.value || initialViewportHeight.value !== undefined) {
     return;
@@ -104,53 +149,78 @@ function lockInitialViewportHeight(): void {
   initialViewportHeight.value = viewport.value.getBoundingClientRect().height;
 }
 
+/**
+ * 限制缩放范围，在视图更新后同步 SVG 实际尺寸。
+ * @param value 相对初始尺寸的倍率。
+ * @returns {void} 无返回值。
+ */
 function setZoom(value: number): void {
   zoomLevel.value = Math.min(MAX_ZOOM, Math.max(MIN_ZOOM, value));
   void nextTick(applySvgZoom);
 }
 
+/**
+ * 同步浏览器触发的全屏变更，包括通过 Esc 键退出。
+ * @returns {void} 无返回值。
+ */
 function handleFullscreenChange(): void {
   isFullscreen.value = document.fullscreenElement === diagram.value;
   void nextTick(updateDragState);
 }
 
-/** 按住鼠标左键拖动画布，本质上是同步移动可滚动视口。 */
+/**
+ * 按住鼠标左键拖动画布，本质上是同步移动可滚动视口。
+ * @param event 触发拖拽的指针事件。
+ * @returns {void} 无返回值。
+ */
 function startDragging(event: PointerEvent): void {
-  if (event.button !== 0 || !viewport.value || !canDrag.value) {
+  if (view.drag || event.button !== 0 || !viewport.value || !canDrag.value) {
     return;
   }
 
-  dragState = {
+  view.drag = {
     pointerId: event.pointerId,
     startX: event.clientX,
     startY: event.clientY,
     scrollLeft: viewport.value.scrollLeft,
     scrollTop: viewport.value.scrollTop
   };
-  suppressClickAfterDrag = false;
+  view.suppressClick = false;
   isDragging.value = true;
   viewport.value.setPointerCapture(event.pointerId);
 }
 
+/**
+ * 按捕获的指针位移平移视口，超过三像素后阻止误触链接。
+ * @param event 触发拖拽的指针事件。
+ * @returns {void} 无返回值。
+ */
 function dragViewport(event: PointerEvent): void {
-  if (!viewport.value || !dragState || event.pointerId !== dragState.pointerId) {
+  if (!viewport.value || !view.drag || event.pointerId !== view.drag.pointerId) {
     return;
   }
 
-  const offsetX = event.clientX - dragState.startX;
-  const offsetY = event.clientY - dragState.startY;
+  const offsetX = event.clientX - view.drag.startX;
+
+  const offsetY = event.clientY - view.drag.startY;
 
   if (Math.abs(offsetX) > 3 || Math.abs(offsetY) > 3) {
-    suppressClickAfterDrag = true;
+    view.suppressClick = true;
   }
 
-  viewport.value.scrollLeft = dragState.scrollLeft - offsetX;
-  viewport.value.scrollTop = dragState.scrollTop - offsetY;
+  viewport.value.scrollLeft = view.drag.scrollLeft - offsetX;
+  viewport.value.scrollTop = view.drag.scrollTop - offsetY;
   event.preventDefault();
 }
 
+/**
+ * 结束当前指针的拖拽并释放捕获状态。
+ * @param event 触发拖拽的指针事件。
+ * @param cancelled 浏览器取消事件时为 true，重置后续点击拦截。
+ * @returns {void} 无返回值。
+ */
 function stopDragging(event: PointerEvent, cancelled = false): void {
-  if (!viewport.value || !dragState || event.pointerId !== dragState.pointerId) {
+  if (!viewport.value || !view.drag || event.pointerId !== view.drag.pointerId) {
     return;
   }
 
@@ -158,24 +228,33 @@ function stopDragging(event: PointerEvent, cancelled = false): void {
     viewport.value.releasePointerCapture(event.pointerId);
   }
 
-  dragState = undefined;
+  view.drag = undefined;
   isDragging.value = false;
 
   if (cancelled) {
-    suppressClickAfterDrag = false;
+    view.suppressClick = false;
   }
 }
 
+/**
+ * 拦截拖动结束产生的单次点击，保留正常点按行为。
+ * @param event 视口捕获到的点击事件。
+ * @returns {void} 无返回值。
+ */
 function preventClickAfterDrag(event: MouseEvent): void {
-  if (!suppressClickAfterDrag) {
+  if (!view.suppressClick) {
     return;
   }
 
   event.preventDefault();
   event.stopPropagation();
-  suppressClickAfterDrag = false;
+  view.suppressClick = false;
 }
 
+/**
+ * 在支持全屏的浏览器中切换当前图表的显示模式。
+ * @returns {Promise<void>} 状态更新完成后结束。
+ */
 async function toggleFullscreen(): Promise<void> {
   if (!diagram.value || !document.fullscreenEnabled) {
     return;
@@ -188,56 +267,68 @@ async function toggleFullscreen(): Promise<void> {
   }
 }
 
-function enqueueRender(task: () => Promise<void>): Promise<void> {
-  renderQueue = renderQueue.then(task, task);
-  return renderQueue;
-}
-
+/**
+ * 将渲染任务排入全局队列，异步加载、主题切换及组件卸载时只接受最新结果。
+ * @returns {Promise<void>} 状态更新完成后结束。
+ */
 async function renderDiagram(): Promise<void> {
-  const renderVersion = ++componentRenderVersion;
+  const renderVersion = ++view.version;
 
   rendering.value = true;
   errorMessage.value = "";
   await nextTick();
 
-  return enqueueRender(async () => {
-    if (!container.value || renderVersion !== componentRenderVersion) {
+  return enqueueDiagram(async id => {
+    if (!container.value || renderVersion !== view.version) {
       return;
     }
 
     try {
+
       // 按需导入避免 Mermaid 在服务端渲染阶段访问浏览器 API，同时将
       // 体积较大的渲染器拆成独立 chunk。
-      const { default: mermaid } = await import("mermaid");
+      const {
+        default: mermaid
+      } = await import("mermaid");
+
+      // 首次加载可能跨越主题切换或页面跳转，过期任务不能再操作新的容器。
+      if (!container.value || renderVersion !== view.version) {
+        return;
+      }
 
       mermaid.initialize({
         startOnLoad: false,
         securityLevel: "strict",
         suppressErrorRendering: true,
         theme: isDark.value ? "dark" : "default",
+
         // 注入 SVG 内部，测量和最终显示时都生效。Mermaid 会给规则加上
         // 图表 ID，避免正文及阅读偏好的 p 行高覆盖标签的实际行高。
         themeCSS: "foreignObject p { margin: 0; line-height: inherit; }"
       });
 
-      const id = `mermaid-diagram-${++diagramId}`;
-      const { svg, bindFunctions } = await mermaid.render(
-        id,
-        decodedSource.value,
-        container.value
+      const {
+        svg, bindFunctions
+      } = await mermaid.render(
+          id,
+          decodedSource.value,
+          container.value
       );
 
-      if (!container.value || renderVersion !== componentRenderVersion) {
+      if (!container.value || renderVersion !== view.version) {
         return;
       }
 
-      baseSvgSize = undefined;
+      view.baseSize = undefined;
       container.value.innerHTML = svg;
       bindFunctions?.(container.value);
       await nextTick();
-      applySvgZoom();
+
+      if (renderVersion === view.version) {
+        applySvgZoom();
+      }
     } catch (error) {
-      if (renderVersion !== componentRenderVersion) {
+      if (renderVersion !== view.version) {
         return;
       }
 
@@ -246,10 +337,14 @@ async function renderDiagram(): Promise<void> {
         : "未知 Mermaid 渲染错误";
       container.value?.replaceChildren();
     } finally {
-      if (renderVersion === componentRenderVersion) {
+      if (renderVersion === view.version) {
         rendering.value = false;
         await nextTick();
-        lockInitialViewportHeight();
+
+        if (!errorMessage.value) {
+          lockInitialViewportHeight();
+        }
+
         await nextTick();
         updateDragState();
       }
@@ -260,23 +355,33 @@ async function renderDiagram(): Promise<void> {
 onMounted(() => {
   canFullscreen.value = document.fullscreenEnabled;
   document.addEventListener("fullscreenchange", handleFullscreenChange);
-  window.addEventListener("resize", updateDragState);
+
+  if (viewport.value && typeof ResizeObserver !== "undefined") {
+    view.observer = new ResizeObserver(updateDragState);
+    view.observer.observe(viewport.value);
+  }
+
   void renderDiagram();
 });
 
 watch(
-  [() => props.source, isDark],
-  renderDiagram,
-  {
-    flush: "post"
-  }
+    [
+      () => {
+        return props.source;
+      },
+      isDark
+    ],
+    renderDiagram,
+    {
+      flush: "post"
+    }
 );
 
 onBeforeUnmount(() => {
-  componentRenderVersion += 1;
-  dragState = undefined;
+  view.version += 1;
+  view.drag = undefined;
   document.removeEventListener("fullscreenchange", handleFullscreenChange);
-  window.removeEventListener("resize", updateDragState);
+  view.observer?.disconnect();
 });
 </script>
 
@@ -285,7 +390,11 @@ onBeforeUnmount(() => {
     ref="diagram"
     class="mermaid-diagram"
   >
-    <div class="mermaid-diagram__toolbar" role="group" aria-label="图表操作">
+    <div
+      class="mermaid-diagram__toolbar"
+      role="group"
+      aria-label="图表操作"
+    >
       <button
         type="button"
         class="mermaid-diagram__icon"
@@ -294,7 +403,18 @@ onBeforeUnmount(() => {
         title="缩小"
         @click="setZoom(zoomLevel - ZOOM_STEP)"
       >
-        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" aria-hidden="true"><path d="M5 12h14" /></svg>
+        <svg
+          width="16"
+          height="16"
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="1.7"
+          stroke-linecap="round"
+          aria-hidden="true"
+        >
+          <path d="M5 12h14" />
+        </svg>
       </button>
       <button
         type="button"
@@ -314,7 +434,18 @@ onBeforeUnmount(() => {
         title="放大"
         @click="setZoom(zoomLevel + ZOOM_STEP)"
       >
-        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" aria-hidden="true"><path d="M5 12h14M12 5v14" /></svg>
+        <svg
+          width="16"
+          height="16"
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="1.7"
+          stroke-linecap="round"
+          aria-hidden="true"
+        >
+          <path d="M5 12h14M12 5v14" />
+        </svg>
       </button>
       <button
         v-if="canFullscreen"
@@ -366,7 +497,7 @@ onBeforeUnmount(() => {
         ref="container"
         class="mermaid-diagram__canvas"
         :class="{ 'is-visible': !rendering && !errorMessage }"
-      />
+      ></div>
     </div>
   </div>
 </template>
@@ -376,37 +507,39 @@ onBeforeUnmount(() => {
   margin: 20px 0;
   border: 1px solid var(--ms-border);
   border-radius: var(--ms-radius-md);
-  overflow: hidden;
   background: var(--ms-surface-muted);
+  overflow: hidden;
 }
 
 .mermaid-diagram__toolbar {
   display: flex;
-  gap: 8px;
-  align-items: center;
   flex-wrap: wrap;
+  align-items: center;
   padding: 8px;
   border-bottom: 1px solid var(--ms-border);
   background: var(--ms-surface-subtle);
+  gap: 8px;
 }
 
 .mermaid-diagram__toolbar button {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  min-width: var(--ms-form-compact-height, 32px);
-  min-height: var(--ms-form-compact-height, 32px);
   padding: 0 10px;
   border: 1px solid var(--ms-border);
   border-radius: var(--ms-form-radius, 8px);
-  color: var(--vp-c-text-1);
   background: var(--ms-surface);
-  font: inherit;
-  font-size: 13px;
+  min-width: var(--ms-form-compact-height, 32px);
+  min-height: var(--ms-form-compact-height, 32px);
   line-height: var(--ms-form-line-height, 20px);
-  white-space: nowrap;
   cursor: pointer;
-  transition: background-color var(--ms-motion-fast) ease, border-color var(--ms-motion-fast) ease;
+  font-family: inherit;
+  font-size: 13px;
+  white-space: nowrap;
+  color: var(--vp-c-text-1);
+  transition:
+    background-color var(--ms-motion-fast) ease,
+    border-color var(--ms-motion-fast) ease;
 }
 
 .mermaid-diagram__toolbar button:focus-visible {
@@ -416,14 +549,15 @@ onBeforeUnmount(() => {
 
 .mermaid-diagram__toolbar button:hover:not(:disabled) {
   border-color: var(--vp-c-brand-1);
-  color: var(--vp-c-brand-1);
   background: var(--vp-c-brand-soft);
+  color: var(--vp-c-brand-1);
 }
 
 .mermaid-diagram__toolbar button:disabled {
-  cursor: not-allowed;
   opacity: 0.45;
+  cursor: not-allowed;
 }
+
 .mermaid-diagram__toolbar .mermaid-diagram__icon {
   padding-inline: 0;
 }
@@ -438,10 +572,11 @@ onBeforeUnmount(() => {
 }
 
 .mermaid-diagram__viewport {
+  padding: 20px;
   box-sizing: border-box;
   overflow: auto;
-  padding: 20px;
 }
+
 .mermaid-diagram__viewport:focus-visible {
   outline: 2px solid var(--vp-c-brand-1);
   outline-offset: -2px;
@@ -462,9 +597,9 @@ onBeforeUnmount(() => {
 
 .mermaid-diagram__status,
 .mermaid-diagram__error {
-  color: var(--vp-c-text-2);
   font-size: 14px;
   text-align: center;
+  color: var(--vp-c-text-2);
 }
 
 .mermaid-diagram__error {
@@ -475,9 +610,9 @@ onBeforeUnmount(() => {
 }
 
 .mermaid-diagram__canvas {
+  opacity: 0;
   width: fit-content;
   min-width: 100%;
-  opacity: 0;
   text-align: center;
   transition: opacity 0.2s ease;
 }
