@@ -1,4 +1,4 @@
-/** 验证手机相机和文件选择器的图片限制、物体分类计数和检测框在缩放预览中的位置。 */
+/** 验证手机选图限制、通用模型的分类去重和检测框在缩放预览中的位置。 */
 import {
   test
 } from "node:test";
@@ -105,7 +105,7 @@ function box(originX = 0, originY = 0, width = 40, height = 30) {
 /**
  * 模拟模型返回的一条检测结果。
  * @param {object | undefined} boundingBox 为缺框场景传入 undefined。
- * @param {...object} categories 按得分从高到低排列的候选类别。
+ * @param {...object} categories 同一检测框的候选类别。
  * @returns 含候选类别和位置的检测结果。
  */
 function detection(boundingBox, ...categories) {
@@ -162,6 +162,83 @@ test("按原始置信度筛选，保留恰好达到阈值的物体，排除四�
   assert.deepEqual(countObjects(detections, frame, 50).groups, [
     {
       label: "猫",
+      count: 1
+    }
+  ]);
+});
+
+test("同一物体的重复框只保留未取整分数最高的一项，保留其他物体的标记顺序", () => {
+  const detections = [
+    detection(box(0), cat),
+    detection(box(50), {
+      ...cat,
+      score: 0.949
+    }),
+    detection(box(51), {
+      ...cat,
+      score: 0.951
+    }),
+    detection(box(51), person)
+  ];
+
+  const result = countObjects(detections, frame, 50);
+
+  assert.deepEqual(result.groups, [
+    {
+      label: "猫",
+      count: 2
+    }
+  ]);
+  assert.deepEqual(result.boxes.map(item => {
+    return item.left;
+  }), [
+    0,
+    25.5
+  ]);
+});
+
+test("相邻遮挡、异类近重合、大小不同的嵌套框和仅裁剪后相同的框都分别计数", () => {
+  const detections = [
+    detection(box(), person),
+    detection(box(5), person),
+    detection(box(6), cat),
+    detection(box(10, 5, 20, 20), cat),
+    detection(box(160, 50, 50, 30), cat),
+    detection(box(160, 50, 90, 30), cat)
+  ];
+
+  const result = countObjects(detections, frame, 50);
+
+  assert.equal(result.boxes.length, detections.length);
+  assert.deepEqual(result.groups, [
+    {
+      label: "猫",
+      count: 4
+    },
+    {
+      label: "人",
+      count: 2
+    }
+  ]);
+});
+
+test("丢弃无效坐标和越界得分，在未排序的候选类别中选择最高的有效得分", () => {
+  const invalid = {
+    ...cat,
+    score: 1.1
+  };
+
+  const detections = [
+    detection(box(0, 0, Infinity), person),
+    detection(box(0, 0, 20, Infinity), cat),
+    detection(box(NaN), cat),
+    detection(box(50), invalid),
+    detection(box(100), invalid, cat, person)
+  ];
+
+  assert.deepEqual(countObjects(detections, frame, 50).groups, [
+    {
+      label: "人",
       count: 1
     }
   ]);

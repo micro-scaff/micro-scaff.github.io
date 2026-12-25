@@ -1,6 +1,7 @@
-/** 校验和缩放本地图片，将像素框转换为可随预览缩放的标记和分类统计。 */
+/** 校验和缩放本地图片，筛选通用模型的检测框并生成可随预览缩放的标记和分类统计。 */
 
 import type {
+  BoundingBox,
   Detection
 } from "@mediapipe/tasks-vision";
 
@@ -26,6 +27,14 @@ interface IImageSize {
 interface IModelFrame extends IImageSize {
   x: number;
   y: number;
+}
+
+/** 保留模型原始坐标和分数，避免裁剪和四舍五入改变去重结果。 */
+interface IModelCandidate {
+  bounds: BoundingBox;
+  score: number;
+  order: number;
+  box: ICountBox;
 }
 
 interface ICountSummary {
@@ -141,6 +150,37 @@ const labels = new Map(Object.entries({
 }));
 
 /**
+ * 比较裁剪前的检测框。异类物体可能相互遮挡，只有框完全相同时才视为重复。
+ * @param first 已保留的高分候选。
+ * @param second 等待检查的候选。
+ * @returns 两个框是否极可能标记了同一物体。
+ */
+function isDuplicate(first: IModelCandidate, second: IModelCandidate): boolean {
+  const a = first.bounds;
+
+  const b = second.bounds;
+
+  if (first.box.label !== second.box.label) {
+    return a.originX === b.originX && a.originY === b.originY && a.width === b.width && a.height === b.height;
+  }
+
+  const width = Math.min(a.originX + a.width, b.originX + b.width) - Math.max(a.originX, b.originX);
+
+  const height = Math.min(a.originY + a.height, b.originY + b.height) - Math.max(a.originY, b.originY);
+
+  if (width <= 0 || height <= 0) {
+    return false;
+  }
+
+  const intersection = width * height;
+
+  const union = a.width * a.height + b.width * b.height - intersection;
+
+  // 同类别只合并交并比至少 95% 的框，保留密集排列时部分重叠的相邻物体。
+  return intersection / union >= 0.95;
+}
+
+/**
  * 将 RGBA 图像叠在白底上，提取用于圆形检测的亮度。
  * @param image 输入图片的像素数据。
  * @returns 按行排列的亮度数组，各像素的取值范围为 0 到 255。
@@ -237,8 +277,8 @@ export function fitModelFrame(width: number, height: number): IModelFrame {
 }
 
 /**
- * 每个检测框只统计得分最高的类别。去掉补边并裁剪越界部分，排除没有有效区域的框。
- * @param {import('@mediapipe/tasks-vision').Detection[]} detections 模型已去重的物体检测结果。
+ * 每个检测框只统计得分最高的有效类别。去掉补边并裁剪越界部分，排除空框和重复框。
+ * @param {import('@mediapipe/tasks-vision').Detection[]} detections 模型返回的物体检测结果。
  * @param {ReturnType<typeof fitModelFrame>} frame 输入中原图所在的区域。
  * @param {number} confidence 最低置信度百分比。
  * @returns 通过筛选的百分比坐标框和按数量降序排列的类别列表。
@@ -248,28 +288,25 @@ export function countObjects(detections: readonly Detection[], frame: IModelFram
     width, height, x, y
   } = frame;
 
-  const boxes: ICountBox[] = [];
+  const candidates: IModelCandidate[] = [];
+
+  const minimum = Math.max(0, confidence / 100);
 
   for (const {
     categories, boundingBox
   } of detections) {
-    const [
-      category
-    ] = categories;
-
-    if (!category || !boundingBox || !Number.isFinite(category.score) || category.score < confidence / 100) {
-      continue;
-    }
-
-    const label = labels.get(category.categoryName);
-
-    if (!label) {
+    if (!boundingBox) {
       continue;
     }
 
     const {
       originX, originY, width: w, height: h
     } = boundingBox;
+
+    // 先拒绝异常数值，避免无穷大的边长在裁剪后成为合法的整幅图检测框。
+    if (!Number.isFinite(originX) || !Number.isFinite(originY) || !Number.isFinite(w) || !Number.isFinite(h)) {
+      continue;
+    }
 
     const left = Math.max(0, originX - x);
 
@@ -283,17 +320,62 @@ export function countObjects(detections: readonly Detection[], frame: IModelFram
       continue;
     }
 
-    boxes.push({
-      label,
-      score: Math.round(category.score * 100),
-      left: left / width * 100,
-      top: top / height * 100,
-      width: (right - left) / width * 100,
-      height: (bottom - top) / height * 100
+    let label = "";
+
+    let score = -1;
+
+    for (const {
+      categoryName, score: probability
+    } of categories) {
+      const name = labels.get(categoryName);
+
+      if (name && Number.isFinite(probability) && probability >= minimum && probability <= 1 && probability > score) {
+        label = name;
+        score = probability;
+      }
+    }
+
+    if (!label) {
+      continue;
+    }
+
+    candidates.push({
+      bounds: boundingBox,
+      score,
+      order: candidates.length,
+      box: {
+        label,
+        score: Math.round(score * 100),
+        left: left / width * 100,
+        top: top / height * 100,
+        width: (right - left) / width * 100,
+        height: (bottom - top) / height * 100
+      }
     });
   }
 
-  return summarizeBoxes(boxes);
+  candidates.sort((a, b) => {
+    return b.score - a.score;
+  });
+
+  const selected: IModelCandidate[] = [];
+
+  for (const candidate of candidates) {
+    if (selected.every(other => {
+      return !isDuplicate(other, candidate);
+    })) {
+      selected.push(candidate);
+    }
+  }
+
+  // 恢复原有标记顺序，避免仅因分数高低改变同数量分组的颜色。
+  selected.sort((a, b) => {
+    return a.order - b.order;
+  });
+
+  return summarizeBoxes(selected.map(candidate => {
+    return candidate.box;
+  }));
 }
 
 /**
