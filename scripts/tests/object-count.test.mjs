@@ -1,4 +1,4 @@
-/** 验证图片选择限制、物体分类计数和检测框在缩放预览中的位置。 */
+/** 验证手机相机和文件选择器的图片限制、物体分类计数和检测框在缩放预览中的位置。 */
 import {
   test
 } from "node:test";
@@ -27,13 +27,17 @@ function singleImage(type, size) {
   ];
 }
 
-test("只接受一张非空的 JPG、PNG 或 WebP 图片，允许恰好达到大小上限", () => {
+test("只接受一张非空的支持格式图片，允许恰好达到大小上限", () => {
   const limit = MAX_IMAGE_MB * 1024 * 1024;
 
   for (const type of [
     "image/jpeg",
     "image/png",
-    "image/webp"
+    "image/webp",
+    "image/heic",
+    "image/heif",
+    "image/jpg",
+    "image/pjpeg"
   ]) {
     assert.equal(validateImages(singleImage(type, limit)), "");
   }
@@ -48,6 +52,30 @@ test("只接受一张非空的 JPG、PNG 或 WebP 图片，允许恰好达到大
   assert.match(validateImages(singleImage("image/svg+xml", 1)), /JPG/);
   assert.match(validateImages(singleImage("image/jpeg", 0)), /为空/);
   assert.match(validateImages(singleImage("image/jpeg", limit + 1)), /超过/);
+});
+
+test("相机未返回具体 MIME 或文件列表缺少迭代器时仍能选图，明确声明的其他类型不能伪装成图片", () => {
+  const files = {
+    length: 1,
+    0: {
+      type: "",
+      size: 1024,
+      name: "微信图片.JPG"
+    }
+  };
+
+  assert.equal(validateImages(files), "");
+  files[0].type = "application/octet-stream";
+  files[0].name = "IMG_0101.HEIF";
+  assert.equal(validateImages(files), "");
+  files[0].type = "image/svg+xml";
+  assert.match(validateImages(files), /JPG/);
+  files[0].type = "";
+  files[0].name = "样图.jpg.txt";
+  assert.match(validateImages(files), /JPG/);
+  assert.match(validateImages({
+    length: 1
+  }), /一张/);
 });
 
 const frame = {

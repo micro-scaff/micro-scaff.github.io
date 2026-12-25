@@ -117,7 +117,8 @@ function canonicalNumber(raw: string, invalid: (message: string) => never): stri
     invalid("数字指数过长，无法安全格式化。");
   }
 
-  const exponentSign = rawExponent.startsWith("-") ? -1n : 1n;
+  // 工具箱需兼容无法解析大整数字面量的手机内核，仅在实际比较数字时调用 BigInt。
+  const exponentSign = BigInt(rawExponent.startsWith("-") ? -1 : 1);
 
   let exponent = exponentSign * BigInt(exponentDigits || "0") - BigInt(fraction.length);
 
@@ -137,7 +138,7 @@ function canonicalNumber(raw: string, invalid: (message: string) => never): stri
   const point = BigInt(digits.length) + exponent;
 
   // 普通数字优先使用十进制写法，数量级过大或过小时保留科学计数法。
-  if (point > 0n && point <= 21n) {
+  if (point > 0 && point <= 21) {
     const position = Number(point);
 
     return sign + (position >= digits.length
@@ -145,15 +146,15 @@ function canonicalNumber(raw: string, invalid: (message: string) => never): stri
       : `${digits.slice(0, position)}.${digits.slice(position)}`);
   }
 
-  if (point <= 0n && point >= -5n) {
+  if (point <= 0 && point >= -5) {
     return `${sign}0.${"0".repeat(Number(-point))}${digits}`;
   }
 
-  const scientificExponent = point - 1n;
+  const scientificExponent = BigInt(digits.length - 1) + exponent;
 
   const mantissa = digits.length > 1 ? `${digits[0]}.${digits.slice(1)}` : digits;
 
-  return `${sign}${mantissa}e${scientificExponent >= 0n ? "+" : ""}${scientificExponent}`;
+  return `${sign}${mantissa}e${scientificExponent >= 0 ? "+" : ""}${scientificExponent}`;
 }
 
 /**

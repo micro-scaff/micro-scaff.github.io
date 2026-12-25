@@ -1,6 +1,8 @@
-/** 从背景相对平整的照片中提取分开放置的零件，按颜色、尺寸和轮廓分组。 */
+/** 提取分开摆放的零件或成束端面，工作线程与手机主线程分段计数共用同一套判定。 */
 import {
-  detectCircles
+  createCircleWorkspace,
+  detectCircleSteps,
+  finishSteps
 } from "./circle-count.ts";
 import type {
   ICountBox,
@@ -48,7 +50,7 @@ function channelValue(data: ImageData["data"], pixel: number, channel: number): 
  * @param image 已缩放的 RGBA 图像。
  * @returns 各像素的最大通道差和前景阈值。
  */
-function foreground(image: ImageData): IForeground {
+function *foreground(image: ImageData): Generator<void, IForeground> {
   const {
     data, width, height
   } = image;
@@ -93,6 +95,10 @@ function foreground(image: ImageData): IForeground {
     const center = (left + right + top + bottom) / 4;
 
     for (let y = 0; y < height; y++) {
+      if (y % 32 === 0) {
+        yield;
+      }
+
       const start = center + dy * (y - down / 2) - dx * across / 2;
 
       for (let x = 0; x < width; x++) {
@@ -137,7 +143,7 @@ function foreground(image: ImageData): IForeground {
  * @param queue 所有连通域复用的像素队列。
  * @returns 队列内属于当前零件的像素数。
  */
-function collect(start: number, width: number, mask: IForeground, queue: Uint32Array): number {
+function *collect(start: number, width: number, mask: IForeground, queue: Uint32Array): Generator<void, number> {
   const {
     distance, threshold
   } = mask;
@@ -162,6 +168,10 @@ function collect(start: number, width: number, mask: IForeground, queue: Uint32A
   distance[start] = 0;
 
   for (let i = 0; i < size; i++) {
+    if (i > 0 && i % 16_384 === 0) {
+      yield;
+    }
+
     const pixel = queue[i];
 
     const x = pixel % width;
@@ -186,7 +196,7 @@ function collect(start: number, width: number, mask: IForeground, queue: Uint32A
  * @param pixels 当前连通域的像素索引。
  * @returns 百分比外接框和分组特征，过细的线状噪声返回 null。
  */
-function describe(image: ImageData, pixels: Uint32Array): IPart | null {
+function *describe(image: ImageData, pixels: Uint32Array): Generator<void, IPart | null> {
   const {
     width, height, data
   } = image;
@@ -217,7 +227,13 @@ function describe(image: ImageData, pixels: Uint32Array): IPart | null {
     0
   ];
 
-  for (const pixel of pixels) {
+  for (let i = 0; i < area; i++) {
+    if (i > 0 && i % 16_384 === 0) {
+      yield;
+    }
+
+    const pixel = pixels[i];
+
     const x = pixel % width;
 
     const y = Math.floor(pixel / width);
@@ -259,7 +275,13 @@ function describe(image: ImageData, pixels: Uint32Array): IPart | null {
 
   const determinant = major * minor;
 
-  for (const pixel of pixels) {
+  for (let i = 0; i < area; i++) {
+    if (i > 0 && i % 16_384 === 0) {
+      yield;
+    }
+
+    const pixel = pixels[i];
+
     const x = pixel % width - centerX;
 
     const y = Math.floor(pixel / width) - centerY;
@@ -313,7 +335,7 @@ function difference(a: IAppearance, b: IAppearance): number {
  * @param suppressNoise 在有纹理的背景上剔除远小于主体的碎片。
  * @returns 零件分组框，固定分值仅供统一显示，不代表模型置信度。
  */
-function groupParts(image: ImageData, mask: IForeground, suppressNoise = false): ICountBox[] {
+function *groupParts(image: ImageData, mask: IForeground, suppressNoise = false): Generator<void, ICountBox[]> {
   const {
     width, height
   } = image;
@@ -331,23 +353,33 @@ function groupParts(image: ImageData, mask: IForeground, suppressNoise = false):
   const groups: IAppearance[] = [];
 
   for (let start = 0; start < queue.length; start++) {
+    if (start % 16_384 === 0) {
+      yield;
+    }
+
     if (mask.distance[start] < mask.threshold) {
       continue;
     }
 
-    const size = collect(start, width, mask, queue);
+    const size = yield* collect(start, width, mask, queue);
 
     if (size < minArea) {
       continue;
     }
 
-    const part = describe(image, queue.subarray(0, size));
+    const part = yield* describe(image, queue.subarray(0, size));
 
     if (!part) {
       continue;
     }
 
     parts.push(part);
+
+    // 无需按相对面积过滤的照片可在超限时直接停止，不为密集散点继续创建特征对象。
+    if (!suppressNoise && parts.length > MAX_INDUSTRIAL_COUNT) {
+      throw new Error(`零件候选超过 ${MAX_INDUSTRIAL_COUNT} 个，请裁剪图片后分批识别。`);
+    }
+
     largest = Math.max(largest, part.appearance.logArea);
   }
 
@@ -359,6 +391,10 @@ function groupParts(image: ImageData, mask: IForeground, suppressNoise = false):
 
     if (boxes.length >= MAX_INDUSTRIAL_COUNT) {
       throw new Error(`零件候选超过 ${MAX_INDUSTRIAL_COUNT} 个，请裁剪图片后分批识别。`);
+    }
+
+    if (boxes.length % 16 === 0) {
+      yield;
     }
 
     let group = groups.length;
@@ -401,7 +437,9 @@ function detectParts(image: ImageData): ICountBox[] {
     return [];
   }
 
-  return groupParts(image, foreground(image));
+  const mask = finishSteps(foreground(image));
+
+  return finishSteps(groupParts(image, mask));
 }
 
 /**
@@ -409,12 +447,12 @@ function detectParts(image: ImageData): ICountBox[] {
  * @param image 长边已缩放至 900 像素以内的图像。
  * @returns 可靠的分组框，空白图返回空数组，背景或分割不可靠时返回 null 以启用通用模型。
  */
-function detectAutomaticParts(image: ImageData): ICountBox[] | null {
+function *detectAutomaticPartsSteps(image: ImageData): Generator<void, ICountBox[] | null> {
   if (image.width < 3 || image.height < 3) {
     return [];
   }
 
-  const mask = foreground(image);
+  const mask = yield* foreground(image);
 
   const {
     distance, threshold, smooth
@@ -429,6 +467,10 @@ function detectAutomaticParts(image: ImageData): ICountBox[] | null {
   const histogram = new Uint32Array(256);
 
   for (let i = 0; i < distance.length; i++) {
+    if (i % 32_768 === 0) {
+      yield;
+    }
+
     const delta = distance[i];
 
     if (delta <= 14) {
@@ -471,11 +513,15 @@ function detectAutomaticParts(image: ImageData): ICountBox[] | null {
     }
   }
 
-  const parts = plain ? groupParts(image, mask, suppressNoise) : null;
+  const parts = plain ? yield* groupParts(image, mask, suppressNoise) : null;
+
+  const edges = createCircleWorkspace(image);
+
+  yield;
 
   // 手持成束的透明物件往往只占画面一角，且笔帽与手部相连。优先检查局部同心圆群。
   if (!parts || parts.length <= 1) {
-    const bundle = detectCircles(image, true);
+    const bundle = yield* detectCircleSteps(image, true, edges);
 
     if (bundle.length > 0) {
       return bundle;
@@ -483,7 +529,9 @@ function detectAutomaticParts(image: ImageData): ICountBox[] | null {
   }
 
   // 圆检测与连通域二选一，不把垫圈的内外轮廓或零件上的孔重复计入。
-  const circles = detectCircles(image).filter(box => {
+  const detected = yield* detectCircleSteps(image, false, edges);
+
+  const circles = detected.filter(box => {
     return box.score >= 70;
   });
 
@@ -518,6 +566,15 @@ function detectAutomaticParts(image: ImageData): ICountBox[] | null {
   return parts;
 }
 
+/**
+ * 工作线程同步执行所有步骤，不在每个分段间引入额外等待。
+ * @param image 长边已缩放至 900 像素以内的图像。
+ * @returns 可靠的分组框，空白图返回空数组，分割不可靠时返回 null。
+ */
+function detectAutomaticParts(image: ImageData): ICountBox[] | null {
+  return finishSteps(detectAutomaticPartsSteps(image));
+}
+
 export {
-  detectAutomaticParts, detectParts
+  detectAutomaticParts, detectAutomaticPartsSteps, detectParts
 };

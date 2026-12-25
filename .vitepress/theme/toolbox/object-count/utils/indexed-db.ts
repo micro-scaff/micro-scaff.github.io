@@ -1,4 +1,7 @@
-/** 按需打开计数历史库，成对写入和移除缩略图与图片详情，按识别时间查找可替换的记录。 */
+/** 限时打开计数历史库并执行事务，成对保存详情图与摘要，按识别时间查找可替换的记录。 */
+import {
+  withTimeout
+} from "./timeout.ts";
 import type {
   ICountHistory,
   ICountHistoryItem,
@@ -17,30 +20,31 @@ const DETAILS = "object_count_details";
 
 const RECENT = "updatedAt-id";
 
+const STORAGE_TIMEOUT_MS = 10_000;
+
+/**
+ * 在快照编码或访问数据库之前检查存储入口。隐私模式下读取 indexedDB 本身也可能抛错。
+ * @returns {void} 无返回值
+ */
+function checkHistoryStorage(): void {
+  if (typeof indexedDB === "undefined" || !indexedDB?.open) {
+    throw new Error("当前浏览器无法使用 IndexedDB，图片计数历史不可用。");
+  }
+}
+
 /**
  * 首次访问时建立对象仓库和排序索引。被其他标签页阻塞时允许重试，并关闭迟到的连接。
  * @returns 当前操作专用的数据库连接。
  */
 function openDatabase(): Promise<IDBDatabase> {
-  return new Promise((resolve, reject) => {
-    if (!globalThis.indexedDB) {
-      reject(new Error("当前浏览器无法使用 IndexedDB，图片计数历史不可用。"));
+  let cancelled = false;
 
-      return;
-    }
+  const opening = new Promise<IDBDatabase>((resolve, reject) => {
+    checkHistoryStorage();
 
     const request = indexedDB.open(DATABASE, 1);
 
-    let cancelled = false;
-
-    // 被早先的升级请求排在队尾时，当前连接不一定收到 blocked 事件。
-    const timer = setTimeout(() => {
-      cancelled = true;
-      reject(new Error("打开计数历史超时，请稍后重试。"));
-    }, 10_000);
-
     request.addEventListener("blocked", () => {
-      clearTimeout(timer);
       cancelled = true;
       reject(new Error("计数历史被其他标签页占用，请关闭旧页面后重试。"));
     });
@@ -68,12 +72,10 @@ function openDatabase(): Promise<IDBDatabase> {
     });
 
     request.addEventListener("error", () => {
-      clearTimeout(timer);
       reject(request.error ?? new Error("无法打开图片计数历史。"));
     });
 
     request.addEventListener("success", () => {
-      clearTimeout(timer);
       const db = request.result;
 
       if (cancelled) {
@@ -88,6 +90,11 @@ function openDatabase(): Promise<IDBDatabase> {
 
       resolve(db);
     });
+  });
+
+  // 排在升级请求之后时可能收不到 blocked 事件。打开请求不能直接取消，迟到的连接必须关闭。
+  return withTimeout(opening, STORAGE_TIMEOUT_MS, "打开计数历史超时，请稍后重试。", () => {
+    cancelled = true;
   });
 }
 
@@ -109,9 +116,9 @@ async function transact<Result>(
   const db = await openDatabase();
 
   try {
-    return await new Promise<Result>((resolve, reject) => {
-      const transaction = db.transaction(stores, mode);
+    const transaction = db.transaction(stores, mode);
 
+    const completed = new Promise<Result>((resolve, reject) => {
       transaction.addEventListener("abort", () => {
         reject(transaction.error ?? new Error("计数历史操作已中止，请重试。"));
       });
@@ -123,9 +130,14 @@ async function transact<Result>(
           resolve(pending);
         });
       } catch (error) {
-        transaction.abort();
         reject(error);
+        transaction.abort();
       }
+    });
+
+    // 切到后台后若事务没有返回，撤销未提交的操作并解除界面等待，超时不能触发配额轮换。
+    return await withTimeout(completed, STORAGE_TIMEOUT_MS, "操作计数历史超时，请稍后重试。", () => {
+      transaction.abort();
     });
   } finally {
     db.close();
@@ -320,4 +332,6 @@ const countHistoryRepository: ICountHistoryRepository = {
   clear
 };
 
-export { countHistoryRepository };
+export {
+  checkHistoryStorage, countHistoryRepository
+};

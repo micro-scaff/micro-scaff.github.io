@@ -173,6 +173,11 @@ const config = async (): Promise<UserConfig<TSiteThemeConfig>> => {
     },
     vite: {
 
+      // 工具页和主题在选图前就会加载。旧版手机内核遇到逻辑赋值等新语法会整页停止执行。
+      build: {
+        target: "es2019"
+      },
+
       // srcDir 会改变 VitePress 默认的 public 查找位置，这里继续使用仓库根目录的 public。
       publicDir: "../public",
       resolve: {

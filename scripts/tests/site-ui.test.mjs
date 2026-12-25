@@ -1,4 +1,4 @@
-/** 根据构建产物验证站点入口、工具卡片、文档目录和阅读界面。 */
+/** 根据构建产物验证站点入口、工具线程与模型资源、文档目录和阅读界面。 */
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import path from "node:path";
@@ -86,17 +86,50 @@ test("首页和独立功能页持久源码正确生成，保留真实分类和�
   assert.equal(example.data.name, "Micro Scaff");
 });
 
-test("三个工具各自的 Worker 均随生产构建发布", () => {
+test("对比、正则和通用模型的独立线程随生产构建发布", () => {
   const assets = fs.readdirSync(path.join(dist, "assets"));
 
   for (const tool of [
     "diff",
     "regex",
-    "object-count"
+    "model"
   ]) {
     assert.ok(assets.some(name => {
       return name.startsWith(`${tool}-worker-`) && name.endsWith(".js");
     }), `${tool} 缺少 Worker 构建产物`);
+  }
+});
+
+test("轮廓线程内联在工具页中，通用模型按需加载且配套资源完整", () => {
+  const assets = fs.readdirSync(path.join(dist, "assets"));
+
+  const pages = assets.filter(name => {
+    return name.startsWith("developer-tools_index.md.") && name.endsWith(".js");
+  });
+
+  const worker = assets.find(name => {
+    return name.startsWith("model-worker-") && name.endsWith(".js");
+  });
+
+  assert.ok(worker && pages.length > 0);
+  const model = readHtml("assets", worker);
+
+  for (const file of pages) {
+    const page = readHtml("assets", file);
+
+    // 直达页和站内切换分别使用精简包与完整包，两者都需包含内联线程的就绪消息。
+    assert.ok(page.includes("text/javascript") && (/postMessage\(\{stage:.ready/).test(page), file);
+    assert.ok(page.includes(worker), file);
+    assert.ok(!page.includes("vision_wasm_internal-"), file);
+  }
+
+  for (const ext of [
+    ".js",
+    ".wasm"
+  ]) {
+    assert.ok(assets.some(name => {
+      return name.startsWith("vision_wasm_internal-") && name.endsWith(ext) && model.includes(name);
+    }), `通用检测缺少对应的 ${ext} 资源`);
   }
 });
 

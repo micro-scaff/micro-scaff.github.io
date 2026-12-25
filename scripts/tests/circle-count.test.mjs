@@ -91,6 +91,63 @@ test("大、小实心端面跨尺度去重，百分比定位可还原到原图",
   assert.ok(Math.abs(small.width - 5) < 1);
 });
 
+test("奇数尺寸原地缩小不串行，边缘小圆与多尺度大圆都能正确定位", () => {
+  const image = imageOf(255, 181);
+
+  const circles = [
+    [
+      10,
+      10,
+      10
+    ],
+    [
+      245,
+      95,
+      9
+    ],
+    [
+      10,
+      170,
+      10
+    ],
+    [
+      134,
+      94,
+      68
+    ],
+    [
+      224,
+      150,
+      12
+    ]
+  ];
+
+  for (const circle of circles) {
+    drawCircle(image, ...circle);
+  }
+
+  const before = new Uint8ClampedArray(image.data);
+
+  const boxes = detectCircles(image);
+
+  assert.equal(boxes.length, circles.length);
+  assert.deepEqual(image.data, before);
+
+  for (const [
+    x,
+    y,
+    radius
+  ] of circles) {
+    assert.ok(boxes.some(box => {
+      const cx = (box.left + box.width / 2) * image.width / 100;
+
+      const cy = (box.top + box.height / 2) * image.height / 100;
+
+      return Math.hypot(cx - x, cy - y) < 2 && Math.abs(box.width * image.width / 200 - radius) < 1;
+    }));
+  }
+});
+
 test("空白图和矩形边缘不产生圆形计数", () => {
   const image = imageOf(160, 100);
 

@@ -8,7 +8,7 @@
 - `/document-center/`：全部文档、分类筛选、最近阅读、收藏。
 - `/developer-tools/`：JSON 格式化、代码对比、日期时间、颜色、编码与 URL、正则、Markdown、常用工具集（IP / DNS 查询、文本处理）、HTTP 接口请求和图片物体计数。除主动发起的网络查询和接口调用外，输入内容均在浏览器本地处理。
 - 工具箱链接加上 `view=standalone` 可只显示当前工具，例如 `/developer-tools/?tool=object-count&view=standalone`。省略该参数或使用 `view=toolbox` 时显示完整工具箱。
-- 打开 `/developer-tools/?tool=object-count`，选择或拖入一张不超过 20 MB 的 JPG、PNG 或 WebP 图片，触屏设备也可以拍照。结果显示总数和各组数量，用颜色和组号标记物体。点击某组可单独查看，再次点击恢复全部。图片只在浏览器内处理，识别成功后自动保存本地历史，不会上传。
+- 打开 `/developer-tools/?tool=object-count`，选择或拖入一张不超过 20 MB 的 JPG、PNG 或 WebP 图片，触屏设备也可以拍照。HEIC 和 HEIF 照片需浏览器能直接解码。结果显示总数和各组数量，用颜色和组号标记物体。点击某组可单独查看，再次点击恢复全部。图片只在浏览器内处理，识别成功后自动保存本地历史，不会上传。
 - 阅读记录、收藏和阅读设置保存在当前浏览器，不需要账号或服务端。
 
 独立功能页源码位于 `pages/`，组件和主题位于 `.vitepress/theme/`。构建时自动复制页面，不必修改 `packages/` 内的原始文档。
@@ -33,7 +33,17 @@
 
 背景复杂或轮廓不可靠时，工具会自动使用 [EfficientDet-Lite2](https://ai.google.dev/edge/mediapipe/solutions/vision/object_detector)。该模型支持 COCO 的 80 个常见类别，对专用工业零件可能漏计。页面只显示颜色和组号，无需选择模型或物品类别。
 
-手机端可直接拍照或从相册选图，总数显示在图片上方。无法创建位图或使用 OffscreenCanvas 时，页面会先缩小图片，再将像素交给工作线程做轮廓和端面计数。通用检测还需要 WebAssembly 和 WebGL 2，首次使用时从本站加载模型和运行库（合计约 22 MB）。[MediaPipe 原始模型](https://storage.googleapis.com/mediapipe-models/object_detector/efficientdet_lite2/int8/1/efficientdet_lite2.tflite)保存在 `public/models/efficientdet_lite2_int8.tflite`，构建时在 `models/` 下附带 Apache 2.0 许可证和第三方声明。
+#### 微信及手机浏览器
+
+手机上可直接打开[图片物体计数独立页](https://micro-scaff.github.io/developer-tools/?tool=object-count&view=standalone)。可从相册选图，支持相机的设备也可以拍照。若手机浏览器无法解码 HEIC 或 HEIF，请转为 JPG 或使用截图。识别过程可随时取消，取消或失败不会写入零个结果。重新识别中断后保留上次成功的结果。
+
+- **轮廓与端面**使用随页面加载的本地算法，输入长边最多 900 像素。无需另外下载模型，也不依赖 WebGL、WebAssembly、OffscreenCanvas 或 ImageBitmap。工作线程启动失败、无响应或传输异常时，页面自动改为分步计算。
+- **通用识别**需要 WebAssembly SIMD 和 WebGL 2。线程无法使用离屏画布时，会尝试在独立的同源文档中使用普通画布。首次从本站加载模型和运行库约 22 MB，网络较慢时可查看读取进度。连续 18 秒没有进展或加载超过 75 秒会停止，保留当前预览。可改善网络后点击「重新识别」。若微信内置浏览器不具备所需能力，可通过右上角菜单在系统浏览器中打开后重新选图。
+- **历史记录**依赖当前浏览器允许使用 IndexedDB。存储被禁用、空间不足或保存超时不影响当前结果。微信和系统浏览器可能使用不同的存储空间。
+
+识别路径按实际能力选择，适用于在 iOS、安卓和鸿蒙上分别检查微信及系统浏览器。回归时建议在两种入口各检查相册选图、拍照、成束端面、复杂背景、弱网取消后重试、连续换图和重新打开历史。桌面端缩小视口只能验证布局，不能代表各系统相机和内置浏览器的实际表现。
+
+[MediaPipe 原始模型](https://storage.googleapis.com/mediapipe-models/object_detector/efficientdet_lite2/int8/1/efficientdet_lite2.tflite)保存在 `public/models/efficientdet_lite2_int8.tflite`，构建时在 `models/` 下附带 Apache 2.0 许可证和第三方声明。
 
 站点统一使用根目录的 [tsconfig.json](./tsconfig.json)。首次准备好外部仓库后，先运行 `npm run copy:md` 生成文档目录，再运行 `npm run typecheck` 检查 VitePress 配置、主题、Vue 模板、工具箱和 Worker。运行 `npm run docs:check` 可完成生产构建、类型检查与自动化回归测试。
 

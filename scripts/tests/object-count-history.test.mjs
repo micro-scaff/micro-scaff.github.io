@@ -1,4 +1,4 @@
-/** 验证图片计数历史的标识、结果摘要、重识别版本、时间显示和存储空间轮换。 */
+/** 验证计数历史的识别版本、存储空间轮换、图片编码及移动端浏览器接口无回调时的恢复。 */
 import {
   test
 } from "node:test";
@@ -10,8 +10,15 @@ import {
 import {
   createHistoryRecord,
   formatHistoryTime,
+  saveHistory,
   saveWithRotation
 } from "../../.vitepress/theme/toolbox/object-count/utils/history-service.ts";
+import {
+  snapshotImages
+} from "../../.vitepress/theme/toolbox/object-count/utils/image-storage.ts";
+import {
+  countHistoryRepository
+} from "../../.vitepress/theme/toolbox/object-count/utils/indexed-db.ts";
 
 const fileName = "零件盘.jpg";
 
@@ -326,4 +333,224 @@ test("单条图片及缩略图已超出站点总配额时直接保留旧历史",
   assert.deepEqual(calls, [
     "保存"
   ]);
+});
+
+/**
+ * 在当前测试内模拟缺失或无响应的浏览器接口，测试结束时恢复 Node 原始环境。
+ * @param context 当前测试上下文。
+ * @param name 页面全局属性名。
+ * @param value 本次测试使用的接口实现。
+ * @returns {void} 无返回值
+ */
+function mockBrowserApi(context, name, value) {
+  const original = Object.getOwnPropertyDescriptor(globalThis, name);
+
+  Object.defineProperty(globalThis, name, {
+    configurable: true,
+    value
+  });
+  context.after(() => {
+    if (original) {
+      Object.defineProperty(globalThis, name, original);
+    } else {
+      Reflect.deleteProperty(globalThis, name);
+    }
+  });
+}
+
+test("移动端禁用数据库时，在分配缩略图或编码预览之前停止保存", async context => {
+  mockBrowserApi(context, "indexedDB", undefined);
+  await assert.rejects(saveHistory(null, fileName, result), /IndexedDB/);
+  await assert.rejects(countHistoryRepository.list(20), /IndexedDB/);
+});
+
+test("已确认写入超出配额时，估算无响应也能继续逐条轮换直到保存成功", async context => {
+  context.mock.timers.enable({
+    apis: [
+      "setTimeout"
+    ]
+  });
+  const quota = new DOMException("空间不足", "QuotaExceededError");
+
+  const {
+    record, repository, calls
+  } = rotationCase([
+    quota,
+    quota
+  ], [
+    true,
+    true
+  ]);
+
+  mockBrowserApi(context, "navigator", {
+    storage: {
+      estimate: () => {
+        return new Promise(context.mock.fn());
+      }
+    }
+  });
+  const saving = saveWithRotation(record, repository);
+
+  await Promise.resolve();
+  context.mock.timers.tick(2000);
+  assert.equal(await saving, 2);
+  assert.deepEqual(calls, [
+    "保存",
+    "轮换",
+    "保存",
+    "轮换",
+    "保存"
+  ]);
+});
+
+test("估算接口拒绝访问时以实际写入的配额错误为准", async context => {
+  const {
+    record, repository, calls
+  } = rotationCase([
+    new DOMException("空间不足", "QuotaExceededError")
+  ], [
+    true
+  ]);
+
+  mockBrowserApi(context, "navigator", {
+    storage: {
+      estimate: async () => {
+        throw new DOMException("禁止估算", "SecurityError");
+      }
+    }
+  });
+  assert.equal(await saveWithRotation(record, repository), 1);
+  assert.deepEqual(calls, [
+    "保存",
+    "轮换",
+    "保存"
+  ]);
+});
+
+/**
+ * 模拟缩略图画布以检查编码要求和画布清理。
+ * @param context 当前测试上下文。
+ * @param toBlob 编码回调实现。
+ * @returns 本次操作使用的模拟画布。
+ */
+function mockThumbnail(context, toBlob) {
+  const small = {
+    getContext: () => {
+      return {
+        drawImage: context.mock.fn()
+      };
+    },
+    toBlob
+  };
+
+  mockBrowserApi(context, "document", {
+    createElement: () => {
+      return small;
+    }
+  });
+
+  return small;
+}
+
+test("缩略图不支持 WebP 编码时保留无损预览并用 PNG 保存缩略图", async context => {
+  const formats = [];
+
+  const small = mockThumbnail(context, (callback, type) => {
+    formats.push(type);
+    callback(type === "image/png" ? new Blob([
+      "图"
+    ], {
+      type
+    }) : null);
+  });
+
+  const snapshots = await snapshotImages({
+    width: images.imageWidth,
+    height: images.imageHeight,
+    toBlob: (callback, type) => {
+      callback(new Blob([
+        "预览"
+      ], {
+        type
+      }));
+    }
+  });
+
+  assert.deepEqual(formats, [
+    "image/webp",
+    "image/png"
+  ]);
+  assert.equal(snapshots.image.type, "image/png");
+  assert.equal(snapshots.thumbnail.type, "image/png");
+  assert.equal(small.width, 0);
+});
+
+test("画布编码不回调时结束等待并释放临时缩略图画布", async context => {
+  context.mock.timers.enable({
+    apis: [
+      "setTimeout"
+    ]
+  });
+  const small = mockThumbnail(context, context.mock.fn());
+
+  const snapshots = snapshotImages({
+    width: images.imageWidth,
+    height: images.imageHeight,
+    toBlob: context.mock.fn()
+  });
+
+  assert.equal(small.width, 120);
+  context.mock.timers.tick(10_000);
+  await assert.rejects(snapshots, /编码超时/);
+  assert.equal(small.width, 0);
+});
+
+test("事务无响应时尝试撤销，即使撤销报错也能结束等待并关闭连接", async context => {
+  context.mock.timers.enable({
+    apis: [
+      "setTimeout"
+    ]
+  });
+  const transaction = Object.assign(new EventTarget(), {
+    abort: context.mock.fn(() => {
+      throw new DOMException("已结束", "InvalidStateError");
+    }),
+    objectStore: () => {
+      return {
+        count: () => {
+          return {
+            result: 0
+          };
+        }
+      };
+    }
+  });
+
+  const db = Object.assign(new EventTarget(), {
+    close: context.mock.fn(),
+    transaction: () => {
+      return transaction;
+    }
+  });
+
+  const request = Object.assign(new EventTarget(), {
+    result: db
+  });
+
+  mockBrowserApi(context, "indexedDB", {
+    open: () => {
+      return request;
+    }
+  });
+  const listing = countHistoryRepository.list(0);
+
+  request.dispatchEvent(new Event("success"));
+  await new Promise(resolve => {
+    setImmediate(resolve);
+  });
+  context.mock.timers.tick(10_000);
+  await assert.rejects(listing, /操作计数历史超时/);
+  transaction.dispatchEvent(new Event("complete"));
+  assert.equal(transaction.abort.mock.callCount(), 1);
+  assert.equal(db.close.mock.callCount(), 1);
 });

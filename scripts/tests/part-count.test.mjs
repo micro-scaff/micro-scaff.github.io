@@ -1,4 +1,4 @@
-/** 使用合成像素验证混合零件分割、成束端面计数、外观分组和候选数量限制。 */
+/** 使用合成像素验证混合零件、成束端面、数量上限和移动端分段处理。 */
 import {
   test
 } from "node:test";
@@ -6,6 +6,7 @@ import assert from "node:assert/strict";
 
 import {
   detectAutomaticParts,
+  detectAutomaticPartsSteps,
   detectParts
 } from "../../.vitepress/theme/toolbox/object-count/utils/part-count.ts";
 import {
@@ -307,6 +308,56 @@ test("复杂背景中的零散圆环不足以确定成束端面时，继续使�
   } = capBundle(3, 1);
 
   assert.equal(detectAutomaticParts(image), null);
+});
+
+test("两张照片交错分段时不共享工作区，结束前不给出部分结果", () => {
+  const bundle = capBundle(4, 5).image;
+
+  const uncertain = capBundle(3, 1).image;
+
+  const first = detectAutomaticPartsSteps(bundle);
+
+  const second = detectAutomaticPartsSteps(uncertain);
+
+  let a = first.next();
+
+  let b = second.next();
+
+  let steps = 0;
+
+  while (!a.done || !b.done) {
+    if (!a.done) {
+      assert.equal(a.value, undefined);
+      a = first.next();
+    }
+
+    if (!b.done) {
+      assert.equal(b.value, undefined);
+      b = second.next();
+    }
+
+    steps++;
+  }
+
+  assert.ok(steps > 1);
+  assert.equal(a.value.length, 20);
+  assert.deepEqual(a.value, detectAutomaticParts(bundle));
+  assert.equal(b.value, null);
+});
+
+test("主线程中断识别后可以从未被修改的原图重试", () => {
+  const image = photo(320, 240);
+
+  paint(image, 40, 50, 180, 120, dark);
+  const before = new Uint8ClampedArray(image.data);
+
+  const interrupted = detectAutomaticPartsSteps(image);
+
+  assert.equal(interrupted.next().done, false);
+  interrupted.return();
+  assert.equal(interrupted.next().done, true);
+  assert.deepEqual(image.data, before);
+  assert.deepEqual(detectAutomaticParts(image), detectParts(image));
 });
 
 test("自动选择端面检测，四排相切管材不会合并为单件或重复计数", () => {

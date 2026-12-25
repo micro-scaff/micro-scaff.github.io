@@ -1,6 +1,6 @@
 <script setup lang="ts">
 
-/** 分页展示本地图片计数摘要，选中后交由工作区读取详情，删除前通过模态框确认范围。 */
+/** 分页展示本地图片计数摘要，容忍单张缩略图无法读取，删除前通过模态框确认范围。 */
 import {
   nextTick,
   onBeforeUnmount,
@@ -69,17 +69,26 @@ const confirmation = shallowRef<{
 }>();
 
 /**
- * 只为当前列表创建缩略图地址，不加载详情图。
+ * 只为当前列表创建缩略图地址。旧记录的 Blob 失效时保留数量和时间，仍可操作该记录。
  * @param item 摘要仓库中的一条记录。
  * @returns 展示所需的时间、数量、缩略图和分页游标。
  */
 function createRow(item: ICountHistoryItem): IHistoryRow {
+  let url = "";
+
+  try {
+    url = URL.createObjectURL(item.thumbnail);
+  } catch {
+
+    // 某条缩略图不可用时，其余记录仍应正常展示。
+  }
+
   return {
     id: item.id,
     updatedAt: item.updatedAt,
     time: formatHistoryTime(item.updatedAt),
     count: item.count,
-    url: URL.createObjectURL(item.thumbnail)
+    url
   };
 }
 
@@ -89,7 +98,9 @@ function createRow(item: ICountHistoryItem): IHistoryRow {
  */
 function releaseRows(): void {
   for (const row of rows.value) {
-    URL.revokeObjectURL(row.url);
+    if (row.url) {
+      URL.revokeObjectURL(row.url);
+    }
   }
 }
 
@@ -109,7 +120,11 @@ async function load(append = false): Promise<void> {
   error.value = "";
 
   try {
-    const page = await countHistoryRepository.list(PAGE_SIZE, append ? rows.value.at(-1) : undefined);
+
+    // 部分内置浏览器没有 Array.at 或 Element.scrollTo。
+    const cursor = append ? rows.value[rows.value.length - 1] : undefined;
+
+    const page = await countHistoryRepository.list(PAGE_SIZE, cursor);
 
     if (request !== query.revision) {
       return;
@@ -121,7 +136,10 @@ async function load(append = false): Promise<void> {
 
     if (!append) {
       releaseRows();
-      list.value?.scrollTo(0, 0);
+
+      if (list.value) {
+        list.value.scrollTop = 0;
+      }
     }
 
     rows.value = append ? [
@@ -177,19 +195,17 @@ async function requestRemoval(event: MouseEvent, row?: IHistoryRow): Promise<voi
     return;
   }
 
-  if (typeof dialog.value.showModal !== "function") {
-    // eslint-disable-next-line no-alert -- 仅在旧版 WebView 缺少对话框支持时，用系统确认框防止误删。
-    if (window.confirm(confirmation.value.message)) {
+  try {
+    dialog.value.showModal();
+    document.body.style.overflow = "hidden";
+  } catch {
+    // eslint-disable-next-line no-alert -- 内置浏览器缺少或禁止 showModal 时仍需用户明确确认。
+    if (window.confirm?.(confirmation.value.message)) {
       await remove();
     } else {
       closeConfirmation();
     }
-
-    return;
   }
-
-  dialog.value.showModal();
-  document.body.style.overflow = "hidden";
 }
 
 /**
@@ -317,7 +333,7 @@ onBeforeUnmount(() => {
           class="confirmation-detail"
         >
           <img
-            v-if="confirmation.row"
+            v-if="confirmation.row?.url"
             :src="confirmation.row.url"
             alt=""
             width="52"
@@ -381,6 +397,7 @@ onBeforeUnmount(() => {
               <strong>{{ row.count }} 个</strong>
             </span>
             <img
+              v-if="row.url"
               :src="row.url"
               alt=""
               width="48"

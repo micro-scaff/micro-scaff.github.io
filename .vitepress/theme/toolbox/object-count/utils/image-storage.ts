@@ -1,7 +1,10 @@
-/** 从未叠加标记的预览画布等比生成本地详情图和列表缩略图。 */
+/** 从未叠加标记的预览画布限时生成本地详情图和列表缩略图，及时释放临时画布。 */
 import {
   fitImageSize
 } from "./object-count.ts";
+import {
+  withTimeout
+} from "./timeout.ts";
 import type {
   ICountHistory
 } from "../types.ts";
@@ -17,7 +20,7 @@ type TCountImages = Pick<ICountHistory, "image" | "thumbnail" | "imageWidth" | "
 function encode(canvas: HTMLCanvasElement, type: string): Promise<Blob> {
   return new Promise((resolve, reject) => {
     canvas.toBlob(blob => {
-      if (blob) {
+      if (blob?.size) {
         resolve(blob);
       } else {
         reject(new Error("无法保存当前图片。"));
@@ -42,29 +45,43 @@ async function snapshotImages(canvas: HTMLCanvasElement): Promise<TCountImages> 
 
   small.width = size.width;
   small.height = size.height;
-  const context = small.getContext("2d");
 
-  if (!context) {
-    throw new Error("无法生成缩略图。");
+  try {
+    const context = small.getContext("2d");
+
+    if (!context) {
+      throw new Error("无法生成缩略图。");
+    }
+
+    context.drawImage(canvas, 0, 0, small.width, small.height);
+
+    // 在首次等待前固定同一帧。少数内置浏览器能读 WebP 却无法编码，改用 PNG 保存缩略图。
+    const snapshots = Promise.all([
+      encode(canvas, "image/png"),
+      encode(small, "image/webp").catch(error => {
+        if (!small.width) {
+          throw error;
+        }
+
+        return encode(small, "image/png");
+      })
+    ]);
+
+    const [
+      image,
+      thumbnail
+    ] = await withTimeout(snapshots, 10_000, "图片编码超时，请稍后重试。");
+
+    return {
+      image,
+      thumbnail,
+      imageWidth: width,
+      imageHeight: height
+    };
+  } finally {
+    small.width = 0;
+    small.height = 0;
   }
-
-  context.drawImage(canvas, 0, 0, small.width, small.height);
-
-  // 在首次等待前同时启动两个编码任务，避免快速换图时读到下一张图。
-  const [
-    image,
-    thumbnail
-  ] = await Promise.all([
-    encode(canvas, "image/png"),
-    encode(small, "image/webp")
-  ]);
-
-  return {
-    image,
-    thumbnail,
-    imageWidth: width,
-    imageHeight: height
-  };
 }
 
 export { snapshotImages };

@@ -1,4 +1,4 @@
-/** 在不同图像尺度上用梯度投票定位圆心，按圆周边缘覆盖率统计相连的管材与棒材端面。 */
+/** 用多尺度梯度投票定位管材与棒材端面。逐行分段计算，兼容无工作线程的移动浏览器。 */
 import {
   getGrayscale,
   MAX_INDUSTRIAL_COUNT
@@ -16,9 +16,11 @@ interface IPlane {
 interface IGradients {
   width: number;
   height: number;
+  offsets: Int32Array;
   dx: Float32Array;
   dy: Float32Array;
   strength: Float32Array;
+  blurred: Float32Array;
 }
 
 interface ICircle {
@@ -44,7 +46,26 @@ for (let i = 0; i < SAMPLE_COUNT; i++) {
 }
 
 /**
- * 对相邻四个像素取均值，下一层以相同计算量覆盖两倍直径。
+ * 每张图独占一份工作区，各尺度和两轮端面检测复用，避免手机频繁分配大数组。
+ * @param image 本次计数的输入图像，宽高决定工作区上限。
+ * @returns 初始内容全为零的梯度和临时灰度缓冲区。
+ */
+function createCircleWorkspace(image: ImageData): IGradients {
+  const size = image.width * image.height;
+
+  return {
+    width: image.width,
+    height: image.height,
+    offsets: new Int32Array((MAX_RADIUS + 1) * SAMPLE_COUNT),
+    dx: new Float32Array(size),
+    dy: new Float32Array(size),
+    strength: new Float32Array(size),
+    blurred: new Float32Array(size)
+  };
+}
+
+/**
+ * 对相邻四个像素取均值。输出索引始终不大于已读索引，可以原地缩小独立灰度图。
  * @param plane 当前灰度图。
  * @returns 宽高减半的灰度图。
  */
@@ -53,9 +74,9 @@ function downsample(plane: IPlane): IPlane {
 
   const height = Math.floor(plane.height / 2);
 
-  const pixels = new Float32Array(width * height);
-
   const source = plane.pixels;
+
+  const pixels = source.subarray(0, width * height);
 
   for (let y = 0; y < height; y++) {
     for (let x = 0; x < width; x++) {
@@ -76,22 +97,40 @@ function downsample(plane: IPlane): IPlane {
  * 以 3 × 3 高斯核平滑，再计算归一化梯度，抑制弱纹理的虚假圆心。
  * @param plane 当前灰度图。
  * @param contrast 最小亮度差，透明端面可用多层轮廓互相验证，允许更弱的边缘。
- * @returns 水平梯度、垂直梯度及边缘强度。
+ * @param edges 复用的梯度工作区。每次只清理当前图层使用的部分，防止前一轮残留边缘。
+ * @returns 分段写入水平梯度、垂直梯度及边缘强度。
  */
-function gradients(plane: IPlane, contrast: number): IGradients {
+function *gradients(plane: IPlane, contrast: number, edges: IGradients): Generator<void, void> {
   const {
     width, height, pixels
   } = plane;
 
-  const blurred = new Float32Array(pixels);
+  const {
+    dx, dy, strength, blurred
+  } = edges;
 
-  const dx = new Float32Array(pixels.length);
+  const minimumSquared = contrast * contrast;
 
-  const dy = new Float32Array(pixels.length);
+  edges.width = width;
+  edges.height = height;
 
-  const strength = new Float32Array(pixels.length);
+  // 同一层所有候选共享采样位置，只需要在宽度变化后重算一次行偏移。
+  for (let radius = 1; radius <= MAX_RADIUS; radius++) {
+    for (let k = 0; k < SAMPLE_COUNT; k++) {
+      edges.offsets[radius * SAMPLE_COUNT + k] = Math.round(unitX[k] * radius) + Math.round(unitY[k] * radius) * width;
+    }
+  }
+
+  blurred.set(pixels);
+  dx.fill(0, 0, pixels.length);
+  dy.fill(0, 0, pixels.length);
+  strength.fill(0, 0, pixels.length);
 
   for (let y = 1; y < height - 1; y++) {
+    if (y % 32 === 0) {
+      yield;
+    }
+
     for (let x = 1; x < width - 1; x++) {
       const i = y * width + x;
 
@@ -104,6 +143,10 @@ function gradients(plane: IPlane, contrast: number): IGradients {
   }
 
   for (let y = 1; y < height - 1; y++) {
+    if (y % 32 === 0) {
+      yield;
+    }
+
     for (let x = 1; x < width - 1; x++) {
       const i = y * width + x;
 
@@ -111,23 +154,18 @@ function gradients(plane: IPlane, contrast: number): IGradients {
 
       const gy = blurred[i + width] - blurred[i - width];
 
-      const magnitude = Math.hypot(gx, gy);
+      // 亮度差的绝对值最多 255。先比较平方，弱边缘省去开方。
+      const squared = gx * gx + gy * gy;
 
-      if (magnitude >= contrast) {
+      if (squared >= minimumSquared) {
+        const magnitude = Math.sqrt(squared);
+
         dx[i] = gx / magnitude;
         dy[i] = gy / magnitude;
         strength[i] = magnitude;
       }
     }
   }
-
-  return {
-    width,
-    height,
-    dx,
-    dy,
-    strength
-  };
 }
 
 /**
@@ -136,16 +174,26 @@ function gradients(plane: IPlane, contrast: number): IGradients {
  * @param minimum 最小检测半径，单位为像素。
  * @returns 聚合相邻 3 × 3 像素后的圆心票数。
  */
-function voteCenters(edges: IGradients, minimum: number): Uint16Array {
+function *voteCenters(edges: IGradients, minimum: number): Generator<void, Uint16Array> {
   const {
-    width, height, dx, dy, strength
+    width, height, dx, dy, strength, blurred
   } = edges;
 
-  const votes = new Uint16Array(width * height);
+  // 计算完梯度后不再需要平滑图。每个 Float32 像素的四个字节恰好容纳两张 Uint16 票数图。
+  const size = width * height;
 
-  const totals = new Uint16Array(width * height);
+  const votes = new Uint16Array(blurred.buffer, blurred.byteOffset, size);
 
-  for (let i = 0; i < strength.length; i++) {
+  const totals = new Uint16Array(blurred.buffer, blurred.byteOffset + votes.byteLength, size);
+
+  votes.fill(0);
+  totals.fill(0);
+
+  for (let i = 0; i < size; i++) {
+    if (i % 16_384 === 0) {
+      yield;
+    }
+
     if (strength[i] === 0) {
       continue;
     }
@@ -160,6 +208,9 @@ function voteCenters(edges: IGradients, minimum: number): Uint16Array {
 
     const y = Math.floor(i / width);
 
+    // 内部像素按最大半径投票也不会越界，可省去每个半径的八次边界比较。
+    const interior = x >= MAX_RADIUS && y >= MAX_RADIUS && x < width - MAX_RADIUS && y < height - MAX_RADIUS;
+
     for (let r = minimum; r <= MAX_RADIUS; r++) {
       const cx = Math.round(r * dx[i]);
 
@@ -167,23 +218,70 @@ function voteCenters(edges: IGradients, minimum: number): Uint16Array {
 
       const offset = cy * width + cx;
 
-      if (x + cx >= 0 && x + cx < width && y + cy >= 0 && y + cy < height) {
+      if (interior || (x + cx >= 0 && x + cx < width && y + cy >= 0 && y + cy < height)) {
         votes[i + offset]++;
       }
 
-      if (x >= cx && x - cx < width && y >= cy && y - cy < height) {
+      if (interior || (x >= cx && x - cx < width && y >= cy && y - cy < height)) {
         votes[i - offset]++;
       }
     }
   }
 
-  for (let i = width + 1; i < votes.length - width - 1; i++) {
-    for (let j = i - width; j <= i + width; j += width) {
-      totals[i] += votes[j - 1] + votes[j] + votes[j + 1];
+  for (let y = 1; y < height - 1; y++) {
+    if (y % 32 === 0) {
+      yield;
+    }
+
+    for (let x = 1; x < width - 1; x++) {
+      const i = y * width + x;
+
+      totals[i] = votes[i - width - 1] + votes[i - width] + votes[i - width + 1]
+        + votes[i - 1] + votes[i] + votes[i + 1]
+        + votes[i + width - 1] + votes[i + width] + votes[i + width + 1];
     }
   }
 
   return totals;
+}
+
+/**
+ * 粗查完全位于图内的圆，直接读取预计算的采样偏移。靠边或带径向容差的精查仍逐点校验边界。
+ * @param edges 当前图层的梯度和圆周偏移。
+ * @param center 圆心的一维像素索引。
+ * @param radius 待检查的半径。
+ * @returns 与带边界检查的粗查相同的径向支持分数。
+ */
+function interiorSupport(edges: IGradients, center: number, radius: number): number {
+  const {
+    offsets, dx, dy, strength
+  } = edges;
+
+  const base = radius * SAMPLE_COUNT;
+
+  let outward = 0;
+
+  let inward = 0;
+
+  let intensity = 0;
+
+  for (let k = 0; k < SAMPLE_COUNT; k++) {
+    const i = center + offsets[base + k];
+
+    const radial = unitX[k] * dx[i] + unitY[k] * dy[i];
+
+    if (radial >= 0.95) {
+      outward++;
+    } else if (radial <= -0.95) {
+      inward++;
+    } else {
+      continue;
+    }
+
+    intensity += strength[i];
+  }
+
+  return Math.max(outward, inward) + intensity / (SAMPLE_COUNT * 400);
 }
 
 /**
@@ -254,14 +352,18 @@ function ringSupport(edges: IGradients, x: number, y: number, radius: number, to
  * @returns 通过圆周一致性检查的圆，缺边过多时不返回结果。
  */
 function fitCircle(edges: IGradients, x: number, y: number, minimum: number): ICircle | undefined {
-  const maximum = Math.min(MAX_RADIUS, x + 1, y + 1, edges.width - x, edges.height - y);
+  const margin = Math.min(x, y, edges.width - x - 1, edges.height - y - 1);
+
+  const maximum = Math.min(MAX_RADIUS, margin + 1);
+
+  const center = y * edges.width + x;
 
   let best = 0;
 
   let radius = 0;
 
   for (let r = minimum; r <= maximum; r++) {
-    const support = ringSupport(edges, x, y, r, 0);
+    const support = r <= margin ? interiorSupport(edges, center, r) : ringSupport(edges, x, y, r, 0);
 
     if (support > best) {
       best = support;
@@ -342,23 +444,30 @@ function fitConcentric(edges: IGradients, x: number, y: number): ICircle | undef
  * @param scale 当前像素对应的原图像素数。
  * @param candidates 各尺度共用的候选列表。
  * @param concentric 是否要求多层同心边缘。
- * @returns {void} 无返回值
+ * @param edges 本次检测独占的梯度工作区。
+ * @returns 分段填充候选列表，调用方可在两段间让出主线程。
  */
-function collectCircles(plane: IPlane, scale: number, candidates: ICircle[], concentric: boolean): void {
+function *collectCircles(plane: IPlane, scale: number, candidates: ICircle[], concentric: boolean, edges: IGradients): Generator<void, void> {
   const minimum = concentric ? 3 : (scale === 1 ? 5 : 10);
 
   // 同心端面需要多层边缘共同指向圆心，提高投票门槛以排除背景弱纹理。
   const minVotes = concentric ? 220 : 30;
 
-  const edges = gradients(plane, concentric ? 4 : 12);
+  yield* gradients(plane, concentric ? 4 : 12, edges);
 
-  const totals = voteCenters(edges, minimum);
+  const totals = yield* voteCenters(edges, minimum);
 
   const {
     width, height
   } = plane;
 
   for (let y = minimum - 1; y <= height - minimum; y++) {
+
+    // 高纹理背景会在一行内产生大量峰值，圆周验证比计算梯度更频繁地让出执行权。
+    if (y % 4 === 0) {
+      yield;
+    }
+
     for (let x = minimum - 1; x <= width - minimum; x++) {
       const i = y * width + x;
 
@@ -435,12 +544,13 @@ function clusteredCircles(circles: ICircle[]): ICircle[] {
 }
 
 /**
- * 统计正视图中的管材、棒材或成束笔帽等圆形端面。
+ * 分段统计正视图中的管材、棒材或成束笔帽等圆形端面。
  * @param image 最长边已缩至 900 像素以内的 RGBA 图片。
  * @param concentric 为 true 时只保留成组的多层同心端面。
+ * @param edges 本张图片复用的工作区，不与上一次计数共享。
  * @returns 去除同心轮廓和跨尺度重复项的端面百分比框。
  */
-function detectCircles(image: ImageData, concentric = false): ICountBox[] {
+function *detectCircleSteps(image: ImageData, concentric: boolean, edges: IGradients): Generator<void, ICountBox[]> {
   const {
     width, height
   } = image;
@@ -456,7 +566,7 @@ function detectCircles(image: ImageData, concentric = false): ICountBox[] {
   const circles: ICircle[] = [];
 
   for (let scale = 1; Math.min(plane.width, plane.height) >= 10; scale *= 2) {
-    collectCircles(plane, scale, candidates, concentric);
+    yield* collectCircles(plane, scale, candidates, concentric, edges);
 
     if (Math.min(plane.width, plane.height) < 40) {
       break;
@@ -505,4 +615,31 @@ function detectCircles(image: ImageData, concentric = false): ICountBox[] {
   });
 }
 
-export { detectCircles };
+/**
+ * 工作线程中可直接执行到结束，避免每个分段都触发异步调度。
+ * @param steps 一次独立的检测步骤。
+ * @returns 生成器完整执行后的结果，保留空数组与无法判断的区别。
+ */
+function finishSteps<T>(steps: Generator<void, T>): T {
+  let step = steps.next();
+
+  while (!step.done) {
+    step = steps.next();
+  }
+
+  return step.value;
+}
+
+/**
+ * 同步统计指定类型的圆形端面，供独立的圆形检测入口使用。
+ * @param image 最长边已缩至 900 像素以内的 RGBA 图片。
+ * @param concentric 为 true 时只保留成组的多层同心端面。
+ * @returns 去重后的端面百分比框。
+ */
+function detectCircles(image: ImageData, concentric = false): ICountBox[] {
+  return finishSteps(detectCircleSteps(image, concentric, createCircleWorkspace(image)));
+}
+
+export {
+  createCircleWorkspace, detectCircles, detectCircleSteps, finishSteps
+};

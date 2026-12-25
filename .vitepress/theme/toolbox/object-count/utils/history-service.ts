@@ -1,4 +1,4 @@
-/** 管理计数记录的创建和更新，空间不足时逐条替换最早的本地记录。 */
+/** 管理计数记录的创建和更新，仅在确认存储空间不足时逐条替换最早的本地记录。 */
 import {
   formatDateInput
 } from "../../utils/date.ts";
@@ -6,8 +6,12 @@ import type {
   ICountSummary
 } from "./object-count.ts";
 import {
+  checkHistoryStorage,
   countHistoryRepository
 } from "./indexed-db.ts";
+import {
+  withTimeout
+} from "./timeout.ts";
 import {
   snapshotImages
 } from "./image-storage.ts";
@@ -71,15 +75,24 @@ function isQuotaError(error: unknown): boolean {
 }
 
 /**
- * 单张图片超过整个站点配额时，替换已有记录也无法保存。浏览器未提供估算时以实际写入为准。
+ * 单张图片超过整个站点配额时，替换已有记录也无法保存。
+ * 仅在写入已报配额不足时调用。估算接口缺失、报错或超时均以实际写入结果为准。
  * @param record 本次准备保存的计数记录。
  * @returns 图片与缩略图是否可能放入站点总配额。
  */
 async function fitsSiteQuota(record: ICountHistory): Promise<boolean> {
   try {
-    const estimate = await globalThis.navigator?.storage?.estimate?.();
+    const pending = typeof navigator === "undefined" ? undefined : navigator.storage?.estimate?.();
 
-    return estimate?.quota === undefined || record.image.size + record.thumbnail.size <= estimate.quota;
+    if (!pending) {
+      return true;
+    }
+
+    const {
+      quota
+    } = await withTimeout(pending, 2000, "检查本地存储空间超时。");
+
+    return quota === undefined || record.image.size + record.thumbnail.size <= quota;
   } catch {
     return true;
   }
@@ -137,6 +150,9 @@ async function saveHistory(
     previous?: ICountHistory,
     onRotation?: (removed: number) => void
 ): Promise<ICountHistory> {
+
+  // 缺少本地存储时直接提示，不为无法持久化的图片分配额外画布和编码缓冲区。
+  checkHistoryStorage();
   const now = Date.now();
 
   const images = previous ?? await snapshotImages(canvas);

@@ -36,11 +36,15 @@ interface ICountSummary {
   }[];
 }
 
-const IMAGE_TYPES = [
+const IMAGE_TYPES = new Set([
   "image/jpeg",
+  "image/jpg",
+  "image/pjpeg",
   "image/png",
-  "image/webp"
-];
+  "image/webp",
+  "image/heic",
+  "image/heif"
+]);
 
 const MAX_IMAGE_MB = 20;
 
@@ -165,16 +169,22 @@ export function getGrayscale(image: ImageData): Float32Array {
  * @returns {string} 校验失败的原因，通过时返回空字符串。
  */
 export function validateImages(files: FileList | readonly File[]): string {
-  if (files.length !== 1) {
+  if (files.length !== 1 || !files[0]) {
     return "请一次选择一张图片。";
   }
 
-  const [
-    file
-  ] = files;
+  // 部分相机返回的 FileList 只有数字下标，不支持迭代器。
+  const {
+    0: file
+  } = files;
 
-  if (!IMAGE_TYPES.includes(file.type)) {
-    return "请选择 JPG、PNG 或 WebP 图片。";
+  const type = file.type?.toLowerCase() || "";
+
+  // 仅在选择器未声明具体类型时才信任扩展名，最终仍由浏览器实际解码。
+  const unknown = !type || type === "application/octet-stream";
+
+  if (!IMAGE_TYPES.has(type) && !(unknown && (/\.(?:jpe?g|png|webp|heic|heif)$/i).test(file.name))) {
+    return "请选择 JPG、PNG、WebP 或设备支持的 HEIC 图片。";
   }
 
   if (file.size === 0) {
@@ -321,7 +331,7 @@ export function summarizeBoxes(boxes: ICountBox[]): ICountSummary {
 }
 
 export {
-  APPEARANCE_SIZE, IMAGE_TYPES, MAX_IMAGE_MB, MAX_INDUSTRIAL_COUNT, MIN_CONFIDENCE, MODEL_SIZE
+  APPEARANCE_SIZE, MAX_IMAGE_MB, MAX_INDUSTRIAL_COUNT, MIN_CONFIDENCE, MODEL_SIZE
 };
 
 export type {

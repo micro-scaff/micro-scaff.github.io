@@ -5,6 +5,7 @@ import {
   computed,
   nextTick,
   onBeforeUnmount,
+  onMounted,
   ref,
   shallowRef
 } from "vue";
@@ -26,7 +27,6 @@ import type {
 } from "./types.ts";
 import {
   fitImageSize,
-  IMAGE_TYPES,
   MAX_IMAGE_MB,
   validateImages
 } from "./utils/object-count.ts";
@@ -35,12 +35,14 @@ import type {
   IRegion
 } from "./utils/object-count.ts";
 import {
-  decodePhoto,
-  prepareInput
+  decodePhoto
 } from "./utils/image-input.ts";
-import type {
-  TCountResponse
-} from "./workers/object-count-worker.ts";
+import {
+  connect
+} from "./utils/engines.ts";
+import {
+  recognize
+} from "./utils/recognition.ts";
 
 const picker = ref<HTMLInputElement>();
 
@@ -78,7 +80,7 @@ const dragging = ref(false);
 
 const pending = ref("");
 
-const error = ref("");
+const countError = ref("");
 
 // 前几组使用高对比色，更多分组沿色环错开。编号使相近颜色也能区分。
 const colors = [
@@ -109,42 +111,36 @@ const markers = computed(() => {
 });
 
 const task: {
-  worker?: Worker;
-  timer?: ReturnType<typeof setTimeout>;
+  active?: AbortController;
   revision: number;
 } = {
   revision: 0
 };
 
 /**
- * 释放识别线程及模型内存，同时撤销超时回调。
- * @returns {void} 无返回值
+ * 先更新版本再取消旧操作，任何延迟到达的图片、消息和错误都不能覆盖新任务。
+ * @returns {void} 无返回值。
  */
-function stopWorker(): void {
-  clearTimeout(task.timer);
-  task.worker?.terminate();
-  task.worker = undefined;
+function cancelPending(): void {
+  task.revision++;
+  task.active?.abort();
+  task.active = undefined;
+  pending.value = "";
+  opening.value = false;
 }
 
 /**
- * 作废上一轮计数，重新计数或换图时只复用空闲的工作线程。
- * @returns {void} 无返回值
+ * 清除旧图对应的展示状态，重新识别同一张图片时则保留上次结果，防止中断后丢失。
+ * @returns {void} 无返回值。
  */
 function clearResults(): void {
-  task.revision++;
-
-  if (pending.value) {
-    stopWorker();
-  }
-
+  cancelPending();
   summary.value = undefined;
   selectedLabel.value = "";
   showBoxes.value = true;
-  pending.value = "";
-  error.value = "";
+  countError.value = "";
   historyError.value = "";
   rotationNotice.value = "";
-  opening.value = false;
 }
 
 /**
@@ -153,7 +149,6 @@ function clearResults(): void {
  */
 function reset(): void {
   clearResults();
-  stopWorker();
 
   photo.value = undefined;
   currentRecord.value = undefined;
@@ -163,25 +158,24 @@ function reset(): void {
   }
 }
 
-onBeforeUnmount(() => {
-  return reset();
+/**
+ * 微信等内置浏览器可能冻结当前页面。仅取消尚未结束的读取与识别，避免打断已出结果的历史关联。
+ * @returns {void} 无返回值。
+ */
+function suspendDetection(): void {
+  if (pending.value || opening.value) {
+    cancelPending();
+  }
+}
+
+onMounted(() => {
+  window.addEventListener("pagehide", suspendDetection);
 });
 
-/**
- * 在任务失败后允许使用当前预览重试，旧任务不得覆盖新图片的状态。
- * @param id 启动识别时的任务编号。
- * @param message 可显示给用户的错误原因。
- * @returns {void} 无返回值
- */
-function fail(id: number, message: string): void {
-  if (task.revision !== id) {
-    return;
-  }
-
-  stopWorker();
-  pending.value = "";
-  error.value = message;
-}
+onBeforeUnmount(() => {
+  window.removeEventListener("pagehide", suspendDetection);
+  reset();
+});
 
 /**
  * 独立保存成功的识别结果，换图后仍保存上一张图片，但不会把旧记录关联到新预览。
@@ -224,76 +218,52 @@ async function persistCount(result: ICountSummary): Promise<void> {
 }
 
 /**
- * 每个线程只注册一次事件。被替换的线程即使迟到也不会写入结果。
- * @returns 负责当前图片识别的工作线程。
- */
-function createWorker(): Worker {
-  const worker = new Worker(new URL("workers/object-count-worker.ts", import.meta.url), {
-    type: "module"
-  });
-
-  worker.addEventListener("error", () => {
-    if (worker === task.worker) {
-      fail(task.revision, "无法启动本地识别，请刷新页面或更换浏览器重试。");
-    }
-  });
-  worker.addEventListener("message", ({
-    data
-  }: MessageEvent<TCountResponse>) => {
-    if (worker !== task.worker) {
-      return;
-    }
-
-    if ("error" in data) {
-      return fail(task.revision, data.error);
-    }
-
-    clearTimeout(task.timer);
-
-    summary.value = data.result;
-    pending.value = "";
-    void persistCount(data.result);
-  });
-
-  return worker;
-}
-
-/**
- * 初次和重新识别都使用当前预览的副本，计数期间忽略重复请求。
- * @returns 位图已发送或本次计数已取消。
+ * 首次与重新识别均使用当前画布，成功后才替换分组并写入本地记录。
+ * @returns 识别完成、取消或显示对应阶段的错误后结束。
  */
 async function detect(): Promise<void> {
   if (!preview.value || !photo.value || pending.value || opening.value) {
     return;
   }
 
-  clearResults();
-  const id = task.revision;
+  const id = ++task.revision;
 
-  pending.value = "正在本机计数…";
+  countError.value = "";
+  historyError.value = "";
+  rotationNotice.value = "";
 
   try {
-    const input = await prepareInput(preview.value, withBase("/models/efficientdet_lite2_int8.tflite"));
-
-    if (task.revision !== id) {
-      if ("bitmap" in input) {
-        input.bitmap.close();
+    task.active = new AbortController();
+    const result = await recognize({
+      canvas: preview.value,
+      modelAssetPath: withBase("/models/efficientdet_lite2_int8.tflite"),
+      signal: task.active.signal,
+      connect,
+      progress: message => {
+        if (id === task.revision) {
+          pending.value = message;
+        }
       }
+    });
 
-      return;
+    if (id === task.revision) {
+      summary.value = result;
+      selectedLabel.value = "";
+      showBoxes.value = true;
+      void persistCount(result);
     }
+  } catch (error) {
+    if (id === task.revision) {
+      const message = error instanceof Error && !(error instanceof DOMException)
+        ? error.message : "无法处理这张照片，请尝试较小的图片或使用系统浏览器。";
 
-    task.worker ??= createWorker();
-    task.timer = setTimeout(() => {
-      return fail(id, "计数超时，请重试或更换图片。");
-    }, 90_000);
-    const transferable = "bitmap" in input ? input.bitmap : input.pixels.data.buffer;
-
-    task.worker.postMessage(input, [
-      transferable
-    ]);
-  } catch {
-    fail(id, "浏览器无法处理这张图片，请重试或更换浏览器。");
+      countError.value = summary.value ? `${message} 下方保留上次结果。` : message;
+    }
+  } finally {
+    if (id === task.revision) {
+      pending.value = "";
+      task.active = undefined;
+    }
   }
 }
 
@@ -368,7 +338,12 @@ async function openHistory(recordId: string): Promise<void> {
       throw new Error("记录不存在。");
     }
 
-    source = await decodePhoto(record.image);
+    if (task.revision !== id) {
+      return;
+    }
+
+    task.active = new AbortController();
+    source = await decodePhoto(record.image, task.active.signal);
 
     if (task.revision !== id || !preview.value) {
       return;
@@ -395,6 +370,7 @@ async function openHistory(recordId: string): Promise<void> {
 
     if (task.revision === id) {
       opening.value = false;
+      task.active = undefined;
     }
   }
 }
@@ -417,28 +393,25 @@ function detachHistory(id?: string): void {
  */
 async function readImage(files: FileList): Promise<void> {
   dragging.value = false;
-  error.value = validateImages(files);
+  countError.value = validateImages(files);
 
-  if (error.value) {
+  if (countError.value) {
     return;
   }
 
-  if (pending.value) {
-    stopWorker();
-  }
+  cancelPending();
+  const id = task.revision;
 
-  opening.value = false;
-  const id = ++task.revision;
-
-  const [
-    file
-  ] = files;
+  const {
+    0: file
+  } = files;
 
   pending.value = "正在读取图片…";
   let source: HTMLImageElement | undefined;
 
   try {
-    source = await decodePhoto(file);
+    task.active = new AbortController();
+    source = await decodePhoto(file, task.active.signal);
     const canvas = preview.value;
 
     if (task.revision !== id || !canvas) {
@@ -446,11 +419,11 @@ async function readImage(files: FileList): Promise<void> {
     }
 
     // 新图片可用后再替换当前结果，选错格式或文件损坏时保留原预览。
-    drawPreview(canvas, source, file.name);
+    drawPreview(canvas, source, file.name || "拍摄的照片");
+    clearResults();
     source.removeAttribute("src");
     source = undefined;
     currentRecord.value = undefined;
-    pending.value = "";
     void detect();
   } catch {
     if (task.revision !== id) {
@@ -458,7 +431,10 @@ async function readImage(files: FileList): Promise<void> {
     }
 
     pending.value = "";
-    error.value = "无法读取图片，请检查文件是否损坏或尝试较小的图片。";
+    task.active = undefined;
+    countError.value = (/hei[cf]/i).test(file.type) || (/\.hei[cf]$/i).test(file.name)
+      ? "当前浏览器无法读取这张 HEIC 照片，请转为 JPG 或截图后重试。"
+      : "无法读取照片，请从相册重新选择或换用较小的 JPG 图片。";
   } finally {
     source?.removeAttribute("src");
   }
@@ -492,7 +468,7 @@ function chooseImage(event: Event): void {
       ref="picker"
       type="file"
       hidden
-      :accept="IMAGE_TYPES.join(',')"
+      accept="image/*"
       aria-label="上传图片"
       @change="chooseImage"
     />
@@ -501,7 +477,7 @@ function chooseImage(event: Event): void {
       type="file"
       hidden
       capture="environment"
-      :accept="IMAGE_TYPES.join(',')"
+      accept="image/*"
       aria-label="现场拍照"
       @change="chooseImage"
     />
@@ -542,19 +518,27 @@ function chooseImage(event: Event): void {
       </button>
     </div>
     <p
-      v-if="error"
+      v-if="countError"
       role="alert"
       class="error"
     >
-      {{ error }}
+      {{ countError }}
     </p>
-    <p
+    <div
       v-if="pending"
-      role="status"
-      class="pending"
+      class="count-progress"
     >
-      {{ pending }}
-    </p>
+      <span
+        role="status"
+        class="pending"
+      >{{ pending }}</span>
+      <button
+        type="button"
+        @click="cancelPending"
+      >
+        取消
+      </button>
+    </div>
     <div class="results">
       <div class="image-column">
         <button
@@ -583,7 +567,7 @@ function chooseImage(event: Event): void {
             <path d="M36 19V5m-6 6 6-6 6 6" />
           </svg>
           <strong>{{ dragging ? '松开以识别图片' : '选择图片或拖放到这里' }}</strong>
-          <span>支持 JPG、PNG 和 WebP，单张不超过 {{ MAX_IMAGE_MB }} MB</span>
+          <span>支持 JPG、PNG、WebP 及设备可读取的 HEIC，单张不超过 {{ MAX_IMAGE_MB }} MB</span>
           <span class="upload-action">
             选择图片
           </span>
@@ -858,6 +842,21 @@ input:focus-visible {
   color: var(--vp-c-brand-1);
 }
 
+.count-progress {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.count-progress button {
+  flex: none;
+  padding: 0 12px;
+  border: 1px solid var(--tool-border);
+  border-radius: var(--ms-form-radius);
+  min-height: 44px;
+}
+
 .results {
   display: grid;
   grid-template-columns: minmax(0, 1fr) minmax(280px, 28%);
@@ -894,6 +893,7 @@ input:focus-visible {
 
 .frame {
   position: relative;
+  width: 100%;
   width: min(100%, calc(58vh * var(--ratio)));
   width: min(100%, calc(58svh * var(--ratio)));
   overflow: hidden;
@@ -1049,8 +1049,9 @@ label {
 
   .photo-actions button {
     flex: 1 0 auto;
-    padding-inline: 6px;
     min-width: 44px;
+    min-height: 44px;
+    padding-inline: 6px;
   }
 
   .upload-area {
