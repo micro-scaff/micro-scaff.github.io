@@ -15,12 +15,19 @@ import {
 interface IForeground {
   distance: Uint8ClampedArray;
   threshold: number;
+  noise: number;
   smooth: boolean;
 }
 
 interface IPart {
   region: IRegion;
   appearance: IAppearance;
+}
+
+interface IEndFace {
+  box: ICountBox;
+  x: number;
+  y: number;
 }
 
 /** 面积与长宽比取对数，使相同百分比的尺寸变化具有相同权重。 */
@@ -131,6 +138,7 @@ function *foreground(image: ImageData): Generator<void, IForeground> {
   return {
     distance,
     threshold,
+    noise,
     smooth: threshold <= 42 && edges[Math.floor(edges.length * 0.9)] < 28
   };
 }
@@ -329,6 +337,28 @@ function difference(a: IAppearance, b: IAppearance): number {
 }
 
 /**
+ * 判断当前空心圆环是否为已发现端面的内圈。按行扫描会先找到外圈；
+ * 只合并中心重合且嵌套的空心圆，保留环内偏心摆放的独立零件。
+ * @param inner 当前空心圆环的外接框。
+ * @param outer 已发现的空心圆环外接框。
+ * @param image 输入图像，用于换算像素偏差。
+ * @returns 两个圆环能否视为同一端面的内外轮廓。
+ */
+function isInnerRing(inner: IRegion, outer: IRegion, image: ImageData): boolean {
+  if (inner.width >= outer.width || inner.height >= outer.height) {
+    return false;
+  }
+
+  const dx = inner.left - outer.left + (inner.width - outer.width) / 2;
+
+  const dy = inner.top - outer.top + (inner.height - outer.height) / 2;
+
+  const tolerance = Math.max(1.5, outer.width * image.width / 100 * 0.05);
+
+  return Math.hypot(dx * image.width / 100, dy * image.height / 100) <= tolerance;
+}
+
+/**
  * 消耗已计算的前景差值图，按最接近的样本合并分离的零件。
  * @param image 长边已缩放至 900 像素以内的图像。
  * @param mask 与背景的色差及分割阈值。
@@ -347,6 +377,8 @@ function *groupParts(image: ImageData, mask: IForeground, suppressNoise = false)
   const boxes: ICountBox[] = [];
 
   const parts: IPart[] = [];
+
+  const rings: IRegion[] = [];
 
   let largest = 0;
 
@@ -371,6 +403,16 @@ function *groupParts(image: ImageData, mask: IForeground, suppressNoise = false)
 
     if (!part) {
       continue;
+    }
+
+    if (part.appearance.elongation < 0.1 && part.appearance.density < 0.8) {
+      if (rings.some(outer => {
+        return isInnerRing(part.region, outer, image);
+      })) {
+        continue;
+      }
+
+      rings.push(part.region);
     }
 
     parts.push(part);
@@ -443,7 +485,169 @@ function detectParts(image: ImageData): ICountBox[] {
 }
 
 /**
- * 优先保留分离零件的外观分组。多个相近直径的端面占主体且发生粘连时，用圆形检测替代连通域结果。
+ * 按最外侧圆心到边界的距离估计半径并核对相切间距。圆检测有时定位在内孔上，
+ * 因此用实物的外边界核实，而不能只按检测半径或圆的数量区分管件和多孔板。
+ * @param part 单个连通区域的百分比框。
+ * @param faces 落在当前区域中的候选圆，圆心使用像素坐标。
+ * @param image 输入图像。
+ * @param visited 连通搜索后的差值图，零值对应已访问的前景像素。
+ * @returns 外边界与相切圆吻合时返回 true。
+ */
+function *matchesOutline(part: ICountBox, faces: IEndFace[], image: ImageData, visited: Uint8ClampedArray): Generator<void, boolean> {
+  const {
+    width, height
+  } = image;
+
+  const left = part.left * width / 100;
+
+  const top = part.top * height / 100;
+
+  const right = left + part.width * width / 100;
+
+  const bottom = top + part.height * height / 100;
+
+  const xs = faces.map(face => {
+    return face.x;
+  });
+
+  const ys = faces.map(face => {
+    return face.y;
+  });
+
+  const margins = [
+    Math.min(...xs) - left,
+    right - Math.max(...xs),
+    Math.min(...ys) - top,
+    bottom - Math.max(...ys)
+  ];
+
+  const radius = margins.reduce((sum, value) => {
+    return sum + value;
+  }, 0) / margins.length;
+
+  if (radius < 4 || margins.some(value => {
+    return Math.abs(value - radius) > radius * 0.25;
+  })) {
+    return false;
+  }
+
+  let exposed = 0;
+
+  let perimeter = 0;
+
+  const samples = 24;
+
+  for (const [
+    index,
+    face
+  ] of faces.entries()) {
+    if (index % 16 === 0) {
+      yield;
+    }
+
+    let nearest = Infinity;
+
+    for (const other of faces) {
+      if (other !== face) {
+        nearest = Math.min(nearest, (face.x - other.x) ** 2 + (face.y - other.y) ** 2);
+      }
+    }
+
+    // 单独散落在大框内的孔以及过密的装饰点都不能解释整个连通域。
+    if (nearest < (1.6 * radius) ** 2 || nearest > (2.4 * radius) ** 2) {
+      return false;
+    }
+
+    // 只核对整束最外侧的圆弧。密集排列时内部端面会被邻居包围，四周可能都没有背景。
+    for (let i = 0; i < samples; i++) {
+      const angle = (i + 0.5) * 2 * Math.PI / samples;
+
+      const x = Math.floor(face.x + Math.cos(angle) * radius * 1.1);
+
+      const y = Math.floor(face.y + Math.sin(angle) * radius * 1.1);
+
+      if (Math.min(x - left, right - x, y - top, bottom - y) <= radius / 2) {
+        perimeter++;
+
+        if (x < 0 || y < 0 || x >= width || y >= height || visited[y * width + x] !== 0) {
+          exposed++;
+        }
+      }
+    }
+  }
+
+  return perimeter > 0 && exposed >= perimeter * 0.65;
+}
+
+/**
+ * 只拆分通过轮廓校验的粘连圆件。每个圆只归入包含其中心的最小框，
+ * 其余分离的螺栓、方件和单个垫圈保留原分组，避免整张图二选一漏数。
+ * @param parts 平整背景中的连通域框。
+ * @param circles 已按圆心去重的候选端面。
+ * @param image 输入图像。
+ * @param visited 连通搜索后的差值图。
+ * @returns 各区域独立核验后合并的完整结果。
+ */
+function *splitTouchingParts(parts: ICountBox[], circles: ICountBox[], image: ImageData, visited: Uint8ClampedArray): Generator<void, ICountBox[]> {
+  const groups = new Map<ICountBox, IEndFace[]>();
+
+  for (const [
+    index,
+    box
+  ] of circles.entries()) {
+    if (index % 16 === 0) {
+      yield;
+    }
+
+    const x = box.left + box.width / 2;
+
+    const y = box.top + box.height / 2;
+
+    let owner: ICountBox | undefined;
+
+    for (const part of parts) {
+      const contains = x >= part.left && x <= part.left + part.width && y >= part.top && y <= part.top + part.height;
+
+      if (contains && (!owner || part.width * part.height < owner.width * owner.height)) {
+        owner = part;
+      }
+    }
+
+    if (owner) {
+      const faces = groups.get(owner) ?? [];
+
+      faces.push({
+        box,
+        x: x * image.width / 100,
+        y: y * image.height / 100
+      });
+      groups.set(owner, faces);
+    }
+  }
+
+  const result: ICountBox[] = [];
+
+  for (const part of parts) {
+    const faces = groups.get(part);
+
+    if (faces && faces.length >= 2 && (yield* matchesOutline(part, faces, image, visited))) {
+      for (const face of faces) {
+        result.push(face.box);
+      }
+    } else {
+      result.push(part);
+    }
+
+    if (result.length > MAX_INDUSTRIAL_COUNT) {
+      throw new Error(`零件候选超过 ${MAX_INDUSTRIAL_COUNT} 个，请裁剪图片后分批识别。`);
+    }
+  }
+
+  return result;
+}
+
+/**
+ * 优先保留分离零件的外观分组，按局部轮廓拆分相切端面。
  * @param image 长边已缩放至 900 像素以内的图像。
  * @returns 可靠的分组框，空白图返回空数组，背景或分割不可靠时返回 null 以启用通用模型。
  */
@@ -462,7 +666,9 @@ function *detectAutomaticPartsSteps(image: ImageData): Generator<void, ICountBox
 
   let backgroundCount = 0;
 
-  let texture = 0;
+  let transitions = 0;
+
+  let fadingEdges = 0;
 
   const histogram = new Uint32Array(256);
 
@@ -473,21 +679,74 @@ function *detectAutomaticPartsSteps(image: ImageData): Generator<void, ICountBox
 
     const delta = distance[i];
 
+    histogram[delta]++;
+
     if (delta <= 14) {
       backgroundCount++;
+
+      // 搜索时会把已访问的前景置零。提前保留 0 作为标记，轮廓校验即可复用
+      // 同一个缓冲区。最小分割阈值始终高于 1，不改变任何像素的前景归属。
+      if (delta === 0) {
+        distance[i] = 1;
+      }
     }
 
     if (delta >= threshold) {
       foregroundCount++;
-      histogram[delta]++;
 
-      if (i % image.width && distance[i - 1] >= threshold && Math.abs(distance[i - 1] - delta) > 25) {
-        texture++;
+      const x = i % image.width;
+
+      const previous = distance[i - 1];
+
+      if (x > 0 && previous >= threshold && Math.abs(previous - delta) > 25) {
+        transitions++;
+
+        // 手机缩图的边缘有几个像素的明暗过渡。若较浅一侧继续向背景渐变，
+        // 这段是抗锯齿轮廓，只有反复变化的明暗才计入纹理。
+        const fading = previous < delta
+          ? x > 1 && distance[i - 2] <= previous - 8
+          : x + 1 < image.width && distance[i + 1] <= delta - 8;
+
+        if (fading) {
+          fadingEdges++;
+        }
       }
     }
   }
 
+  let peak = 255;
+
+  while (peak > 0 && histogram[peak] === 0) {
+    peak--;
+  }
+
+  // 仅边框平整的噪点图不能降阈值。图内也应有足够像素落在边缘噪声范围内，
+  // 允许一个亮度级的取整误差。
+  let cleanBackground = 0;
+
+  for (let delta = 0; delta <= Math.min(255, mask.noise + 1); delta++) {
+    cleanBackground += histogram[delta];
+  }
+
+  const lowContrast = smooth && peak <= 34 && cleanBackground >= distance.length * 0.3;
+
+  // 浅色端面和缩图后的薄边有时仅留下零散像素。平整且整体对比度低时，
+  // 可在不低于边缘噪声的前提下保留弱轮廓，避免内外壁断裂为多个零件。
+  if (lowContrast && threshold === 22 && peak >= 10 && (peak <= 24 || foregroundCount < distance.length * 0.12)) {
+    const contrast = peak <= 24 ? 0.65 : 0.4;
+
+    mask.threshold = Math.max(9, mask.noise * 2 + 8, Math.round(peak * contrast));
+
+    for (let delta = mask.threshold; delta < threshold; delta++) {
+      foregroundCount += histogram[delta];
+    }
+  }
+
   const coverage = foregroundCount / distance.length;
+
+  // 只有过渡边缘占绝大多数时才放宽纹理判据。反光、金属拉丝也会产生少量
+  // 单向渐变，直接扣除会把镜面反射的碎片当成多个独立零件。
+  const texture = fadingEdges >= transitions * 0.75 ? transitions - fadingEdges : transitions;
 
   const plain = smooth && backgroundCount >= distance.length * 0.3 && coverage <= 0.65 && texture <= foregroundCount * 0.12;
 
@@ -515,27 +774,46 @@ function *detectAutomaticPartsSteps(image: ImageData): Generator<void, ICountBox
 
   const parts = plain ? yield* groupParts(image, mask, suppressNoise) : null;
 
-  const edges = createCircleWorkspace(image);
+  const checkBundle = !parts || parts.length <= 1;
+
+  const edges = createCircleWorkspace(image, checkBundle);
 
   yield;
 
   // 手持成束的透明物件往往只占画面一角，且笔帽与手部相连。优先检查局部同心圆群。
-  if (!parts || parts.length <= 1) {
-    const bundle = yield* detectCircleSteps(image, true, edges);
+  let bundle: ICountBox[] = [];
 
-    if (bundle.length > 0) {
+  if (checkBundle) {
+    bundle = yield* detectCircleSteps(image, true, edges);
+
+    if (!parts?.length && bundle.length > 0) {
       return bundle;
     }
   }
 
-  // 圆检测与连通域二选一，不把垫圈的内外轮廓或零件上的孔重复计入。
-  const detected = yield* detectCircleSteps(image, false, edges);
+  const detected = yield* detectCircleSteps(image, false, edges, lowContrast);
 
   const circles = detected.filter(box => {
     return box.score >= 70;
   });
 
-  if (circles.length >= (plain ? 2 : 4) && circles.length > (parts?.length ?? 0)) {
+  if (parts && parts.length > 0) {
+    const split = circles.length >= 2 ? yield* splitTouchingParts(parts, circles, image, distance) : parts;
+
+    // 管材的内缘也可能被识别为多层端面，候选往往不全。对有可靠前景的照片，
+    // 仅在同心端面解释了更多目标且同样与外轮廓吻合时才采用它。
+    if (bundle.length > split.length) {
+      const grouped = yield* splitTouchingParts(parts, bundle, image, distance);
+
+      if (grouped.length > split.length) {
+        return grouped;
+      }
+    }
+
+    return split;
+  }
+
+  if (circles.length >= 4) {
     const diameters = circles.map(box => {
       return box.width;
     });
@@ -554,7 +832,7 @@ function *detectAutomaticPartsSteps(image: ImageData): Generator<void, ICountBox
       return sum + box.width * box.height;
     }, 0) * Math.PI / 40_000;
 
-    if (similar.length >= circles.length * 0.7 && fraction >= (plain ? Math.max(0.06, coverage * 0.45) : 0.18)) {
+    if (similar.length >= circles.length * 0.7 && fraction >= 0.18) {
       return circles;
     }
   }

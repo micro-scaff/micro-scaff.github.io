@@ -1,11 +1,14 @@
-/** 用可复现的合成图验证圆形端面定位、去重和数量上限，无需浏览器或模型文件。 */
+/** 用可复现的合成图逐个核对圆心，验证缩放、方向、同心去重和数量上限。 */
 import {
   test
 } from "node:test";
 import assert from "node:assert/strict";
 
 import {
-  detectCircles
+  createCircleWorkspace,
+  detectCircles,
+  detectCircleSteps,
+  finishSteps
 } from "../../.vitepress/theme/toolbox/object-count/utils/circle-count.ts";
 import {
   MAX_INDUSTRIAL_COUNT
@@ -32,19 +35,109 @@ function imageOf(width, height) {
  * @param {number} y 圆心纵坐标。
  * @param {number} outer 外半径。
  * @param {number} inner 内半径，默认为 0，表示实心。
+ * @param {number} alpha 不透明度，0 到 255，较小值模拟浅色端面。
  * @returns {void} 无返回值
  */
-function drawCircle(image, x, y, outer, inner = 0) {
+function drawCircle(image, x, y, outer, inner = 0, alpha = 255) {
   for (let dy = -outer; dy <= outer; dy++) {
     for (let dx = -outer; dx <= outer; dx++) {
       const distance = Math.hypot(dx, dy);
 
       if (distance <= outer && distance >= inner) {
-        image.data[((y + dy) * image.width + x + dx) * 4 + 3] = 255;
+        image.data[((y + dy) * image.width + x + dx) * 4 + 3] = alpha;
       }
     }
   }
 }
+
+/**
+ * 绘制交错排列的多层浅色端面，使圆心落在不同的缩放网格上。
+ * @param {number} radius 原图端面半径，单位为像素。
+ * @param {boolean} portrait 为 true 时交换宽高和横纵坐标。
+ * @returns 原图及按像素中心定义的参考坐标。
+ */
+function makeBundle(radius, portrait) {
+  const width = radius * 15 + 1;
+
+  const height = radius * 11 + 3;
+
+  const image = portrait ? imageOf(height, width) : imageOf(width, height);
+
+  // 小图模拟先缩放再压缩的照片，内外圈只剩六个亮度级的差异。
+  const rim = radius <= 11 ? 6 : 17;
+
+  const centers = [];
+
+  for (let i = 0; i < 12; i++) {
+    const row = Math.floor(i / 4);
+
+    const a = (3 + row % 2) * radius + i % 4 * (2 * radius + 2);
+
+    const b = 3 * radius + row * (2 * radius + 1);
+
+    const x = portrait ? b : a;
+
+    const y = portrait ? a : b;
+
+    centers.push([
+      x + 0.5,
+      y + 0.5
+    ]);
+    drawCircle(image, x, y, radius, 0, rim);
+    drawCircle(image, x, y, Math.floor(radius * 0.83), 0, rim * 2);
+    drawCircle(image, x, y, Math.floor(radius / 2), 0, rim);
+    drawCircle(image, x, y, Math.floor(radius * 0.39), 0, rim * 2);
+    drawCircle(image, x, y, Math.floor(radius * 0.18), 0, rim);
+  }
+
+  return {
+    image,
+    centers
+  };
+}
+
+test("小图和横竖图中的浅色端面逐一对应，复用工作区不污染下一轮单圈检测", () => {
+  for (const radius of [
+    8,
+    11,
+    16,
+    24,
+    36,
+    43
+  ]) {
+    for (const portrait of [
+      false,
+      true
+    ]) {
+      const {
+        image, centers
+      } = makeBundle(radius, portrait);
+
+      const edges = createCircleWorkspace(image);
+
+      const boxes = finishSteps(detectCircleSteps(image, true, edges));
+
+      assert.equal(boxes.length, centers.length, `半径 ${radius}，竖图 ${portrait}`);
+
+      for (const [
+        x,
+        y
+      ] of centers) {
+        const matches = boxes.filter(box => {
+          const cx = (box.left + box.width / 2) * image.width / 100;
+
+          const cy = (box.top + box.height / 2) * image.height / 100;
+
+          return Math.hypot(cx - x, cy - y) < 3;
+        });
+
+        assert.equal(matches.length, 1, `圆心 (${x}, ${y}) 只能对应一个标记`);
+      }
+
+      assert.deepEqual(finishSteps(detectCircleSteps(image, false, edges)), detectCircles(image));
+    }
+  }
+});
 
 test("透明背景上紧挨的空心管材分别计数，同心内外圈只保留一次", () => {
   const image = imageOf(180, 130);

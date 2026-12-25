@@ -210,6 +210,199 @@ function disk(image, x, y, radius, color) {
   }
 }
 
+test("相切圆件和独立方件分别计数，圆件占比小或只检测到内孔时也保留方件", () => {
+  for (const radius of [
+    20,
+    40
+  ]) {
+    for (const hollow of [
+      true,
+      false
+    ]) {
+      const image = photo(600, 240);
+
+      for (let i = 0; i < 4; i++) {
+        const x = 80 + i * radius * 2;
+
+        disk(image, x, 90, radius, dark);
+
+        if (hollow) {
+          disk(image, x, 90, Math.round(radius * 0.55), [
+            255,
+            255,
+            255
+          ]);
+        }
+      }
+
+      paint(image, 450, 80, 80, 95, dark);
+      const boxes = detectAutomaticParts(image);
+
+      assert.equal(boxes.length, 5);
+      assert.equal(boxes.filter(box => {
+        return box.round;
+      }).length, 4);
+      assert.ok(boxes.some(box => {
+        return !box.round && box.left === 75 && box.width === 80 * 100 / image.width;
+      }));
+    }
+  }
+});
+
+test("手机缩图产生的渐变边缘不算密集纹理，前景内部反复变亮时仍交由通用模型", () => {
+  const image = photo(240, 160);
+
+  const edge = [
+    210,
+    210,
+    210
+  ];
+
+  const middle = [
+    130,
+    130,
+    130
+  ];
+
+  const positions = [
+    40,
+    100,
+    160
+  ];
+
+  for (const x of positions) {
+    paint(image, x, 40, 24, 80, edge);
+    paint(image, x + 1, 40, 22, 80, middle);
+    paint(image, x + 2, 40, 20, 80, dark);
+  }
+
+  assert.equal(detectAutomaticParts(image).length, positions.length);
+
+  for (const x of positions) {
+    paint(image, x + 11, 40, 2, 80, middle);
+  }
+
+  assert.equal(detectAutomaticParts(image), null);
+});
+
+test("同一块板上的大通孔有规则圆心，但外轮廓不支持拆成多件", () => {
+  const image = photo(600, 240);
+
+  paint(image, 40, 50, 400, 98, dark);
+
+  for (let i = 0; i < 4; i++) {
+    disk(image, 90 + i * 100, 99, 44, [
+      255,
+      255,
+      255
+    ]);
+  }
+
+  const boxes = detectAutomaticParts(image);
+
+  assert.equal(boxes.length, 1);
+  assert.deepEqual(boxes, detectParts(image));
+});
+
+test("浅色端面内外环同心时只计一次，环内独立放置的偏心小件仍计入", () => {
+  const white = [
+    255,
+    255,
+    255
+  ];
+
+  for (const shade of [
+    235,
+    219
+  ]) {
+    const image = photo(300, 140);
+
+    const color = [
+      shade,
+      shade,
+      shade
+    ];
+
+    for (const x of [
+      65,
+      150,
+      235
+    ]) {
+      disk(image, x, 70, 36, color);
+      disk(image, x, 70, 28, white);
+      disk(image, x, 70, 19, color);
+      disk(image, x, 70, 12, white);
+    }
+
+    const boxes = detectAutomaticParts(image);
+
+    assert.equal(boxes.length, 3);
+    assert.ok(boxes.every(box => {
+      return box.width === 73 * 100 / image.width;
+    }));
+    disk(image, 70, 70, 4, color);
+    assert.equal(detectAutomaticParts(image).length, 4);
+  }
+});
+
+test("纯色边框内的微弱噪点不会触发浅色轮廓检测", () => {
+  const image = photo(240, 160);
+
+  let seed = 12;
+
+  for (let y = 5; y < image.height - 5; y++) {
+    for (let x = 5; x < image.width - 5; x++) {
+      seed = (Math.imul(1_664_525, seed) + 1_013_904_223) >>> 0;
+      const tone = 255 - seed / 2 ** 32 * 12;
+
+      paint(image, x, y, 1, 1, [
+        tone,
+        tone,
+        tone
+      ]);
+    }
+  }
+
+  assert.deepEqual(detectAutomaticParts(image), []);
+});
+
+test("密排管材仅在整束外围露出背景，不把内部遮挡当作缺件", () => {
+  const image = photo(300, 240);
+
+  for (let row = 0; row < 8; row++) {
+    for (let col = 0; col < 8; col++) {
+      const x = 54 + col * 23 + row % 2 * 11;
+
+      const y = 48 + row * 20;
+
+      disk(image, x, y, 12, dark);
+      disk(image, x, y, 8, [
+        255,
+        255,
+        255
+      ]);
+    }
+  }
+
+  assert.equal(detectAutomaticParts(image).length, 64);
+});
+
+test("合并分离和相切目标后仍执行总数上限，不返回截断的数量", () => {
+  const image = photo(320, 360);
+
+  for (let i = 0; i < MAX_INDUSTRIAL_COUNT - 2; i++) {
+    paint(image, 5 + i % 25 * 10, 5 + Math.floor(i / 25) * 10, 5, 5, dark);
+  }
+
+  disk(image, 70, 270, 30, dark);
+  disk(image, 130, 270, 30, dark);
+  assert.equal(detectAutomaticParts(image).length, MAX_INDUSTRIAL_COUNT);
+  paint(image, 280, 190, 5, 5, dark);
+  assert.throws(() => {
+    return detectAutomaticParts(image);
+  }, /裁剪图片后分批识别/);
+});
+
 /**
  * 在明暗两块背景上绘制一束低对比度的笔帽和一个远离笔束的干扰圆环。
  * @param {number} rows 笔束的行数。
